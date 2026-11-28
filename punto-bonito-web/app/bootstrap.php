@@ -892,7 +892,7 @@ function producto_visible(array $p): bool
 }
 
 /* ---------- Alta y validación de productos (formulario y carga masiva) ---------- */
-const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'costo', 'cantidad', 'detalle', 'descripcion'];
+const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'costo', 'cantidad', 'vendidas', 'detalle', 'descripcion'];
 const CANTIDAD_MAXIMA = 999;
 
 function leer_campos_producto(array $src): array
@@ -905,6 +905,7 @@ function leer_campos_producto(array $src): array
     $f['precio'] = preg_replace('/[^\d]/', '', $f['precio']);
     $f['cantidad'] = preg_replace('/[^\d]/', '', $f['cantidad']);
     $f['cantidad'] = $f['cantidad'] === '' ? '1' : $f['cantidad'];
+    $f['vendidas'] = (string) min(99999, (int) preg_replace('/[^\d]/', '', $f['vendidas']));
     return $f;
 }
 

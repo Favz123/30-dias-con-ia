@@ -31,6 +31,7 @@ $f = [
     'detalle' => $p['detalle'] ?? '',
     'descripcion' => $p['descripcion'] ?? '',
     'cantidad' => isset($p['cantidad']) ? (string) max(1, $p['cantidad']) : '1',
+    'vendidas' => isset($p['vendidas']) ? (string) $p['vendidas'] : '0',
     'costo' => isset($p['costo']) ? rtrim(rtrim(number_format($p['costo'], 2, '.', ''), '0'), '.') : '',
 ];
 $errores = [];
@@ -64,9 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $datos[':estado'] = $datos[':apartadas'] >= (int) $f['cantidad'] ? 'apartado' : 'disponible';
                 }
                 $datos[':costo'] = leer_costo($f['costo']);
+                $datos[':vendidas'] = (int) $f['vendidas'];
                 $nuevaFoto = $hayFoto ? guardar_foto($archivo['tmp_name'], $p['codigo'], $f['nombre']) : null;
                 $sql = 'UPDATE productos SET nombre = :nombre, color = :color, categoria = :categoria, precio = :precio,
-                        detalle = :detalle, descripcion = :descripcion, cantidad = :cantidad, costo = :costo, actualizado_en = :act'
+                        detalle = :detalle, descripcion = :descripcion, cantidad = :cantidad, costo = :costo, vendidas = :vendidas, actualizado_en = :act'
                     . (isset($datos[':apartadas']) ? ', apartadas = :apartadas, estado = :estado' : '')
                     . ($nuevaFoto ? ', foto = :foto' : '') . ' WHERE id = :id';
                 $datos[':id'] = $p['id'];
@@ -154,6 +156,13 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <input name="costo" value="<?= e($f['costo']) ?>" inputmode="decimal" pattern="[0-9,.$ ]*" placeholder="Ej. 85 o 18.50">
     <small class="hint">Lo que te costó cada pieza. Sirve para ver tus ganancias en el <a href="/admin/inventario.php">inventario</a>.</small>
   </label>
+
+  <?php if ($p): ?>
+    <label>Piezas vendidas en total
+      <input class="qty" name="vendidas" type="number" min="0" max="99999" step="1" value="<?= e($f['vendidas']) ?>" inputmode="numeric">
+      <small class="hint">Se suma sola con “Vendí 1”. Si vendiste piezas antes de que existiera el inventario, súmalas aquí a mano.</small>
+    </label>
+  <?php endif; ?>
 
   <label>Detalle destacado <small>(opcional)</small>
     <input name="detalle" value="<?= e($f['detalle']) ?>" maxlength="60" list="detalles" placeholder="Ej. Hecho a mano">

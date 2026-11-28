@@ -42,7 +42,7 @@ En el panel, **📊 Inventario y ganancias** (`/admin/inventario.php`) muestra c
 
 - Arriba: **Invertido** (costo de todo lo comprado), **Vendido**, **Ganancia de lo vendido**, **Balance hoy** (lo vendido menos lo invertido: si sale en rojo, es lo que falta recuperar), lo que vale lo que hay en la tienda y la ganancia si se vende todo.
 - Filtros por categoría, “En la tienda”, “Agotados” y “Sin costo”, y **Descargar para Excel** (CSV).
-- Las cuentas usan el **precio actual**. Las ventas se cuentan con “Vendí 1”, “Pagó 1 apartada” y “Vendido”; lo que ya estaba vendido antes de esta versión cuenta sus piezas, pero las ventas hechas antes con “Vendí 1” no quedaron registradas.
+- Las cuentas usan el **precio actual**. Las ventas se cuentan con “Vendí 1”, “Pagó 1 apartada” y “Vendido”; lo que ya estaba vendido antes de esta versión cuenta sus piezas. Las ventas hechas antes con “Vendí 1” no quedaron registradas: se suman a mano en **Piezas vendidas en total**, en el formulario del producto.
 - Las columnas `apartadas`, `vendidas` y `costo` se crean solas en la base de datos.
 
 ### Subir varias fotos a la vez

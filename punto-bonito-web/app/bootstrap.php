@@ -66,10 +66,59 @@ const ESTADOS = ['disponible' => 'Disponible', 'apartado' => 'Apartado', 'vendid
 // Cómo se ve cada estado en la tienda. "Agotado" sirve igual para una pieza que para varias.
 const ESTADOS_TIENDA = ['disponible' => 'Disponible', 'apartado' => 'Apartado', 'vendido' => 'Agotado'];
 
+/**
+ * Piezas libres (que todavía se pueden comprar o apartar): las que hay en la tienda menos las apartadas.
+ * Un producto agotado ("vendido") no tiene piezas, aunque conserve su última cantidad.
+ */
+function piezas_libres(array $p): int
+{
+    return $p['estado'] === 'vendido' ? 0 : max(0, $p['cantidad'] - $p['apartadas']);
+}
+
+/** Piezas que siguen en la tienda (libres + apartadas). */
+function piezas_en_tienda(array $p): int
+{
+    return $p['estado'] === 'vendido' ? 0 : $p['cantidad'];
+}
+
 /** Texto de existencias para la tienda: "3 disponibles", "1 disponible". */
 function texto_existencias(array $p): string
 {
-    return $p['cantidad'] === 1 ? '1 disponible' : $p['cantidad'] . ' disponibles';
+    $n = piezas_libres($p);
+    return $n === 1 ? '1 disponible' : $n . ' disponibles';
+}
+
+/** Texto de apartadas para el panel: "1 apartada", "3 apartadas". */
+function texto_apartadas(int $n): string
+{
+    return $n === 1 ? '1 apartada' : "$n apartadas";
+}
+
+/** "$18.50", "$120": costo de compra con centavos sólo si los tiene. */
+function dinero(?float $v): string
+{
+    if ($v === null) {
+        return '';
+    }
+    $signo = $v < 0 ? '−' : '';
+    $v = abs(round($v, 2));
+    return $signo . '$' . number_format($v, floor($v) == $v ? 0 : 2, '.', ',');
+}
+
+/** Lee un costo escrito a mano ("18.50", "$18,50", "120"). Devuelve null si está vacío o no se entiende. */
+function leer_costo(string $texto): ?float
+{
+    $t = str_replace([' ', '$'], '', trim($texto));
+    if ($t === '') {
+        return null;
+    }
+    // "1,250.50" o "1,250" → miles con coma; "18,50" → coma decimal.
+    if (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $t)) {
+        $t = str_replace(',', '', $t);
+    } else {
+        $t = str_replace(',', '.', $t);
+    }
+    return is_numeric($t) && (float) $t >= 0 && (float) $t <= 1000000 ? round((float) $t, 2) : null;
 }
 
 /**
@@ -137,7 +186,10 @@ function crear_tablas(PDO $pdo, string $driver): void
             color TEXT NOT NULL DEFAULT '',
             categoria TEXT NOT NULL,
             precio INTEGER NULL,
+            costo REAL NULL,
             cantidad INTEGER NOT NULL DEFAULT 1,
+            apartadas INTEGER NOT NULL DEFAULT 0,
+            vendidas INTEGER NOT NULL DEFAULT 0,
             detalle TEXT NOT NULL DEFAULT '',
             descripcion TEXT NOT NULL DEFAULT '',
             foto TEXT NOT NULL DEFAULT '',
@@ -165,7 +217,10 @@ function crear_tablas(PDO $pdo, string $driver): void
         color VARCHAR(60) NOT NULL DEFAULT '',
         categoria VARCHAR(3) NOT NULL,
         precio INT UNSIGNED NULL,
+        costo DECIMAL(10,2) NULL,
         cantidad INT UNSIGNED NOT NULL DEFAULT 1,
+        apartadas INT UNSIGNED NOT NULL DEFAULT 0,
+        vendidas INT UNSIGNED NOT NULL DEFAULT 0,
         detalle VARCHAR(60) NOT NULL DEFAULT '',
         descripcion TEXT NOT NULL,
         foto VARCHAR(60) NOT NULL DEFAULT '',
@@ -199,6 +254,26 @@ function agregar_columnas(PDO $pdo, string $driver): void
         $pdo->exec($driver === 'sqlite'
             ? 'ALTER TABLE productos ADD COLUMN cantidad INTEGER NOT NULL DEFAULT 1'
             : 'ALTER TABLE productos ADD COLUMN cantidad INT UNSIGNED NOT NULL DEFAULT 1 AFTER precio');
+    }
+    // Piezas apartadas (de las que hay en la tienda). Lo que ya estaba "Apartado" queda con todas apartadas.
+    if (!in_array('apartadas', $columnas, true)) {
+        $pdo->exec($driver === 'sqlite'
+            ? 'ALTER TABLE productos ADD COLUMN apartadas INTEGER NOT NULL DEFAULT 0'
+            : 'ALTER TABLE productos ADD COLUMN apartadas INT UNSIGNED NOT NULL DEFAULT 0 AFTER cantidad');
+        $pdo->exec("UPDATE productos SET apartadas = cantidad WHERE estado = 'apartado'");
+    }
+    // Piezas vendidas en total, para el inventario. Lo que ya estaba "Vendido" cuenta sus piezas.
+    if (!in_array('vendidas', $columnas, true)) {
+        $pdo->exec($driver === 'sqlite'
+            ? 'ALTER TABLE productos ADD COLUMN vendidas INTEGER NOT NULL DEFAULT 0'
+            : 'ALTER TABLE productos ADD COLUMN vendidas INT UNSIGNED NOT NULL DEFAULT 0 AFTER apartadas');
+        $pdo->exec("UPDATE productos SET vendidas = cantidad WHERE estado = 'vendido'");
+    }
+    // Costo de compra por pieza (sólo se ve en el panel).
+    if (!in_array('costo', $columnas, true)) {
+        $pdo->exec($driver === 'sqlite'
+            ? 'ALTER TABLE productos ADD COLUMN costo REAL NULL'
+            : 'ALTER TABLE productos ADD COLUMN costo DECIMAL(10,2) NULL AFTER precio');
     }
 }
 
@@ -275,11 +350,14 @@ function telefono_legible(): string
  * Mensaje de WhatsApp ya escrito para un producto.
  * $tipo: 'apartar', 'comprar' o 'info'. Los textos se pueden cambiar aquí.
  */
-function mensaje_producto(array $p, string $tipo = 'info'): string
+function mensaje_producto(array $p, string $tipo = 'info', int $piezas = 1): string
 {
+    // Con varias piezas: "Me gustaría *apartar 2 piezas* de este producto".
+    // $piezas = 0 deja la marca {piezas} para que la ficha la cambie al elegir cuántas.
+    $cuantas = $piezas === 0 ? '{piezas}' : ($piezas > 1 ? " $piezas piezas* de" : '*');
     $inicio = [
-        'apartar' => '¡Hola, Punto Bonito! 💖 Me gustaría *apartar* este producto:',
-        'comprar' => '¡Hola, Punto Bonito! 🛍️ Quiero *comprar* este producto:',
+        'apartar' => '¡Hola, Punto Bonito! 💖 Me gustaría *apartar' . $cuantas . ' este producto:',
+        'comprar' => '¡Hola, Punto Bonito! 🛍️ Quiero *comprar' . $cuantas . ' este producto:',
         'info'    => '¡Hola, Punto Bonito! 👋 Quisiera *más información* de este producto:',
     ][$tipo] ?? '¡Hola, Punto Bonito! Me interesa este producto:';
     $linea = sprintf('%s · %s (%s)', $p['nombre'], $p['codigo'], CATEGORIAS[$p['categoria']]['singular']);
@@ -292,6 +370,35 @@ function mensaje_producto(array $p, string $tipo = 'info'): string
         'info'    => '¿Me pueden dar más detalles?',
     ][$tipo] ?? '';
     return $inicio . "\n" . $linea . "\n" . producto_url($p, true) . ($final !== '' ? "\n" . $final : '');
+}
+
+/**
+ * Guarda las piezas de un producto y deja el estado al día:
+ *  - sin piezas en la tienda → "vendido" (Agotado);
+ *  - todas las piezas apartadas → "apartado";
+ *  - si queda al menos una libre → "disponible".
+ * $cantidad = piezas en la tienda (libres + apartadas), $vendidas = total vendido (para el inventario).
+ */
+function guardar_piezas(array $p, int $cantidad, int $apartadas, int $vendidas): void
+{
+    $ahora = ahora();
+    $vendidas = max(0, $vendidas);
+    if ($cantidad <= 0) {
+        // Agotado: se conserva la cantidad en 1 para que "+ Llegó 1" lo reviva con una pieza.
+        $estado = 'vendido';
+        $cantidad = 1;
+        $apartadas = 0;
+    } else {
+        $cantidad = min(CANTIDAD_MAXIMA, $cantidad);
+        $apartadas = max(0, min($apartadas, $cantidad));
+        $estado = $apartadas >= $cantidad ? 'apartado' : 'disponible';
+    }
+    $apartadoEn = $apartadas > 0 ? $p['apartado_en'] ?? $ahora : null;
+    $vendidoEn = $estado === 'vendido' ? ($p['estado'] === 'vendido' ? $p['vendido_en'] : $ahora) : null;
+    db()->prepare('UPDATE productos SET cantidad = :c, apartadas = :ap, vendidas = :v, estado = :e,
+            apartado_en = :ape, vendido_en = :ve, actualizado_en = :a WHERE id = :id')
+        ->execute([':c' => $cantidad, ':ap' => $apartadas, ':v' => $vendidas, ':e' => $estado,
+            ':ape' => $apartadoEn, ':ve' => $vendidoEn, ':a' => $ahora, ':id' => $p['id']]);
 }
 
 /** Texto alternativo (alt) de la foto: qué es, color y categoría, para Google Imágenes y lectores de pantalla. */
@@ -332,6 +439,9 @@ function normaliza_producto(array $p): array
     $p['precio'] = $p['precio'] === null ? null : (int) $p['precio'];
     $p['id'] = (int) $p['id'];
     $p['cantidad'] = max(0, (int) ($p['cantidad'] ?? 1));
+    $p['apartadas'] = min($p['cantidad'], max(0, (int) ($p['apartadas'] ?? 0)));
+    $p['vendidas'] = max(0, (int) ($p['vendidas'] ?? 0));
+    $p['costo'] = isset($p['costo']) && $p['costo'] !== '' ? (float) $p['costo'] : null;
     return $p;
 }
 
@@ -782,7 +892,7 @@ function producto_visible(array $p): bool
 }
 
 /* ---------- Alta y validación de productos (formulario y carga masiva) ---------- */
-const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'cantidad', 'detalle', 'descripcion'];
+const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'costo', 'cantidad', 'detalle', 'descripcion'];
 const CANTIDAD_MAXIMA = 999;
 
 function leer_campos_producto(array $src): array
@@ -815,6 +925,9 @@ function validar_producto(array $f): array
     }
     if ((int) $f['cantidad'] < 1 || (int) $f['cantidad'] > CANTIDAD_MAXIMA) {
         $errores[] = 'La cantidad debe ser de 1 a ' . CANTIDAD_MAXIMA . ' piezas.';
+    }
+    if ($f['costo'] !== '' && leer_costo($f['costo']) === null) {
+        $errores[] = 'Revisa el costo de compra: escribe sólo el número, por ejemplo 85 o 18.50.';
     }
     if ($f['precio'] !== '' && (int) $f['precio'] > 1000000) {
         $errores[] = 'Revisa el precio.';
@@ -850,12 +963,13 @@ function crear_producto(array $f, string $rutaFoto): string
     $ahora = ahora();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("INSERT INTO productos (nombre, color, categoria, precio, cantidad, detalle, descripcion, foto, estado, creado_en, actualizado_en)
-            VALUES (:nombre, :color, :categoria, :precio, :cantidad, :detalle, :descripcion, '', 'disponible', :creado, :act)")->execute([
+        $pdo->prepare("INSERT INTO productos (nombre, color, categoria, precio, costo, cantidad, detalle, descripcion, foto, estado, creado_en, actualizado_en)
+            VALUES (:nombre, :color, :categoria, :precio, :costo, :cantidad, :detalle, :descripcion, '', 'disponible', :creado, :act)")->execute([
             ':nombre' => $f['nombre'],
             ':color' => $f['color'],
             ':categoria' => $f['categoria'],
             ':precio' => $f['precio'] === '' ? null : (int) $f['precio'],
+            ':costo' => leer_costo($f['costo'] ?? ''),
             ':cantidad' => (int) $f['cantidad'],
             ':detalle' => $f['detalle'],
             ':descripcion' => $f['descripcion'],

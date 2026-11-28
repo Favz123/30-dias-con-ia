@@ -71,7 +71,7 @@ if ($p['precio'] !== null) {
         'price' => $p['precio'],
         'priceCurrency' => 'MXN',
         'availability' => $disponibilidad,
-        'inventoryLevel' => ['@type' => 'QuantitativeValue', 'value' => $p['estado'] === 'disponible' ? $p['cantidad'] : 0],
+        'inventoryLevel' => ['@type' => 'QuantitativeValue', 'value' => piezas_libres($p)],
         'itemCondition' => 'https://schema.org/NewCondition',
         'url' => producto_url($p, true),
         'seller' => ['@type' => 'Organization', 'name' => 'Punto Bonito'],
@@ -117,13 +117,14 @@ require APP_DIR . '/vistas/encabezado.php';
           <p class="price"><?= $p['precio'] !== null ? e(precio($p['precio'])) : '<span class="price ask">Precio por WhatsApp</span>' ?></p>
           <p class="code">Código: <?= e($p['codigo']) ?></p>
           <?php if ($p['estado'] === 'disponible'): ?>
-            <p class="stock grande<?= $p['cantidad'] <= 2 ? ' pocas' : '' ?>">Disponibles: <b><?= $p['cantidad'] ?></b><?= $p['cantidad'] === 1 ? ' · ¡es la última!' : '' ?></p>
+            <?php $libres = piezas_libres($p); ?>
+            <p class="stock grande<?= $libres <= 2 ? ' pocas' : '' ?>">Disponibles: <b><?= $libres ?></b><?= $libres === 1 ? ' · ¡es la última!' : '' ?><?= $p['apartadas'] > 0 ? ' · ' . ($p['apartadas'] === 1 ? '1 ya apartada' : $p['apartadas'] . ' ya apartadas') : '' ?></p>
           <?php elseif ($p['estado'] === 'vendido'): ?>
             <p class="stock grande agotado">Agotado</p>
           <?php endif; ?>
           <?php if ($p['descripcion'] !== ''): ?><p class="desc"><?= nl2br(e($p['descripcion'])) ?></p><?php endif; ?>
 
-          <?php require APP_DIR . '/vistas/botones.php'; ?>
+          <?php $elegirPiezas = true; require APP_DIR . '/vistas/botones.php'; ?>
           <?php if ($p['estado'] === 'apartado'): ?>
             <p class="desc">Si el apartado se libera, vuelve a estar disponible aquí mismo.</p>
           <?php endif; ?>

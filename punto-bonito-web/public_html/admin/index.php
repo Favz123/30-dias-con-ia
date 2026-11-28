@@ -17,9 +17,10 @@ $diasApartado = (int) cfg('dias_apartado', 7);
 $limiteApartado = date('Y-m-d H:i:s', time() - $diasApartado * 86400);
 $st = db()->prepare("SELECT
     SUM(CASE WHEN estado = 'disponible' THEN 1 ELSE 0 END) AS disponibles,
-    SUM(CASE WHEN estado = 'disponible' THEN cantidad ELSE 0 END) AS piezas,
-    SUM(CASE WHEN estado = 'apartado' THEN 1 ELSE 0 END) AS apartados,
-    SUM(CASE WHEN estado = 'apartado' AND apartado_en < :lim_ap THEN 1 ELSE 0 END) AS vencidos,
+    SUM(CASE WHEN estado = 'disponible' THEN cantidad - apartadas ELSE 0 END) AS piezas,
+    SUM(CASE WHEN estado <> 'vendido' AND apartadas > 0 THEN 1 ELSE 0 END) AS apartados,
+    SUM(CASE WHEN estado <> 'vendido' THEN apartadas ELSE 0 END) AS piezas_apartadas,
+    SUM(CASE WHEN estado <> 'vendido' AND apartadas > 0 AND apartado_en < :lim_ap THEN 1 ELSE 0 END) AS vencidos,
     SUM(CASE WHEN estado = 'vendido' AND vendido_en >= :semana THEN 1 ELSE 0 END) AS vendidas_semana
     FROM productos");
 $st->execute([':lim_ap' => $limiteApartado, ':semana' => date('Y-m-d H:i:s', time() - 7 * 86400)]);
@@ -28,7 +29,10 @@ $resumen = array_map('intval', $st->fetch() ?: []);
 /* ---------- Lista ---------- */
 $where = ['1=1'];
 $params = [];
-if ($estado !== '') {
+if ($estado === 'apartado') {
+    // También los que tienen sólo algunas piezas apartadas.
+    $where[] = "estado <> 'vendido' AND apartadas > 0";
+} elseif ($estado !== '') {
     $where[] = 'estado = :estado';
     $params[':estado'] = $estado;
 }
@@ -69,11 +73,14 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 <?php if (!whatsapp_configurado()): ?>
   <p class="aviso-wa">⚠️ Falta el número de WhatsApp de la tienda: los botones de la tienda todavía no llegan a nadie. Se configura en <b>app/config.php</b> (<code>whatsapp</code>).</p>
 <?php endif; ?>
-<a class="bulk-link" href="/admin/carga-masiva.php">📚 Subir varios productos a la vez</a>
+<div class="atajos">
+  <a class="bulk-link" href="/admin/carga-masiva.php">📚 Subir varios a la vez</a>
+  <a class="bulk-link" href="/admin/inventario.php">📊 Inventario y ganancias</a>
+</div>
 
 <section class="stats" aria-label="Resumen">
   <a class="stat" href="<?= e(enlace_admin(['estado' => 'disponible', 'pagina' => 1])) ?>"><b><?= $resumen['disponibles'] ?? 0 ?></b><span>Disponibles<?php if (($resumen['piezas'] ?? 0) > ($resumen['disponibles'] ?? 0)): ?> · <?= $resumen['piezas'] ?> piezas<?php endif; ?></span></a>
-  <a class="stat amber" href="<?= e(enlace_admin(['estado' => 'apartado', 'pagina' => 1])) ?>"><b><?= $resumen['apartados'] ?? 0 ?></b><span>Apartados<?php if (!empty($resumen['vencidos'])): ?> · <em><?= $resumen['vencidos'] ?> vencidos</em><?php endif; ?></span></a>
+  <a class="stat amber" href="<?= e(enlace_admin(['estado' => 'apartado', 'pagina' => 1])) ?>"><b><?= $resumen['apartados'] ?? 0 ?></b><span>Apartados<?php if (($resumen['piezas_apartadas'] ?? 0) > ($resumen['apartados'] ?? 0)): ?> · <?= $resumen['piezas_apartadas'] ?> piezas<?php endif; ?><?php if (!empty($resumen['vencidos'])): ?> · <em><?= $resumen['vencidos'] ?> vencidos</em><?php endif; ?></span></a>
   <a class="stat dark" href="<?= e(enlace_admin(['estado' => 'vendido', 'pagina' => 1])) ?>"><b><?= $resumen['vendidas_semana'] ?? 0 ?></b><span>Vendidos (7 días)</span></a>
 </section>
 
@@ -133,7 +140,8 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 <ul class="items">
   <?php foreach ($productos as $p): ?>
     <?php
-      $vencido = $p['estado'] === 'apartado' && $p['apartado_en'] && $p['apartado_en'] < $limiteApartado;
+      $vencido = $p['estado'] !== 'vendido' && $p['apartadas'] > 0 && $p['apartado_en'] && $p['apartado_en'] < $limiteApartado;
+      $varias = $p['estado'] !== 'vendido' && $p['cantidad'] > 1;
       $oculta = $p['estado'] === 'vendido' && !producto_visible($p);
     ?>
     <li class="item estado-<?= e($p['estado']) ?><?= $vencido ? ' vencido' : '' ?>">
@@ -145,8 +153,8 @@ require APP_DIR . '/vistas/admin-encabezado.php';
           <span class="item-meta">
             <?= $p['precio'] !== null ? e(precio($p['precio'])) : 'Sin precio' ?><?= $p['color'] !== '' ? ' · ' . e($p['color']) : '' ?>
           </span>
-          <?php if ($p['estado'] === 'apartado' && $p['apartado_en']): ?>
-            <span class="item-note<?= $vencido ? ' bad' : '' ?>">Apartado <?= e(hace($p['apartado_en'])) ?><?= $vencido ? ' · ¡venció el plazo!' : '' ?></span>
+          <?php if ($p['estado'] !== 'vendido' && $p['apartadas'] > 0 && $p['apartado_en']): ?>
+            <span class="item-note<?= $vencido ? ' bad' : '' ?>"><?= $varias ? e(texto_apartadas($p['apartadas'])) . ' · desde' : 'Apartado' ?> <?= e(hace($p['apartado_en'])) ?><?= $vencido ? ' · ¡venció el plazo!' : '' ?></span>
           <?php elseif ($p['estado'] === 'vendido' && $p['vendido_en']): ?>
             <span class="item-note">Vendido <?= e(hace($p['vendido_en'])) ?> · <?= $oculta ? 'ya no se muestra' : 'visible como “Vendido”' ?></span>
           <?php endif; ?>
@@ -164,10 +172,13 @@ require APP_DIR . '/vistas/admin-encabezado.php';
         <?= csrf_campo() ?>
         <input type="hidden" name="id" value="<?= $p['id'] ?>">
         <input type="hidden" name="volver" value="<?= e($aqui) ?>">
-        <button class="btn" name="accion" value="vender_uno"<?= $p['estado'] === 'vendido' ? ' disabled' : '' ?>>− Vendí 1</button>
+        <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí 1</button>
         <span><?= $p['estado'] === 'vendido' ? 'Agotado' : e(texto_existencias($p)) ?></span>
         <button class="btn" name="accion" value="sumar_uno">+ Llegó 1</button>
       </form>
+      <?php if ($varias): ?>
+        <?php require APP_DIR . '/vistas/admin-apartar.php'; ?>
+      <?php endif; ?>
     </li>
   <?php endforeach; ?>
 </ul>

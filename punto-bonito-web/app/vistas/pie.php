@@ -29,6 +29,6 @@
 <a class="wa-float" href="<?= e($waGeneral) ?>" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
   <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>
 </a>
-<script src="/assets/js/site.js?v=1" defer></script>
+<script src="/assets/js/site.js?v=2" defer></script>
 </body>
 </html>

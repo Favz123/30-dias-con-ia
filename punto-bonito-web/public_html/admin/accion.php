@@ -35,8 +35,11 @@ if ($accion === 'unir') {
     $queda = $filas[0];
     $total = min(CANTIDAD_MAXIMA, array_sum(array_map(fn ($f) => max(1, $f['cantidad']), $filas)));
     $pdo->beginTransaction();
-    $pdo->prepare('UPDATE productos SET cantidad = :c, actualizado_en = :a WHERE id = :id')
-        ->execute([':c' => $total, ':a' => ahora(), ':id' => $queda['id']]);
+    $apartadasUnidas = min($total, array_sum(array_column($filas, 'apartadas')));
+    $vendidasUnidas = array_sum(array_column($filas, 'vendidas'));
+    $costos = array_values(array_filter(array_column($filas, 'costo'), fn ($c) => $c !== null));
+    $pdo->prepare('UPDATE productos SET cantidad = :c, apartadas = :ap, vendidas = :v, costo = :co, actualizado_en = :a WHERE id = :id')
+        ->execute([':c' => $total, ':ap' => $apartadasUnidas, ':v' => $vendidasUnidas, ':co' => $costos[0] ?? null, ':a' => ahora(), ':id' => $queda['id']]);
     $borrar = $pdo->prepare('DELETE FROM productos WHERE id = :id');
     foreach (array_slice($filas, 1) as $f) {
         $borrar->execute([':id' => $f['id']]);
@@ -61,56 +64,111 @@ if (!$p) {
     redirigir($volver);
 }
 
-$ahora = ahora();
+$codigo = $p['codigo'];
+$agotado = $p['estado'] === 'vendido';
+// Piezas actuales: en la tienda (libres + apartadas), apartadas y vendidas en total.
+$enTienda = piezas_en_tienda($p);
+$apartadas = $agotado ? 0 : $p['apartadas'];
+$libres = piezas_libres($p);
+$vendidas = $p['vendidas'];
+$dias = (int) cfg('dias_vendido', 3);
+
 switch ($accion) {
+    /* --- Los tres botones de estado: afectan a todas las piezas --- */
     case 'disponible':
-        $sql = "UPDATE productos SET estado = 'disponible', apartado_en = NULL, vendido_en = NULL, actualizado_en = :a WHERE id = :id";
-        $texto = "{$p['codigo']} está disponible.";
+        // Si estaba agotado por error, se deshace la venta de esas piezas.
+        $cantidad = $agotado ? $p['cantidad'] : $enTienda;
+        guardar_piezas($p, $cantidad, 0, $agotado ? $vendidas - $p['cantidad'] : $vendidas);
+        $texto = "$codigo está disponible" . ($cantidad > 1 ? " ($cantidad piezas)." : '.');
         break;
     case 'apartado':
-        // Si ya estaba apartado, se conserva la fecha original del apartado.
-        $sql = $p['estado'] === 'apartado'
-            ? 'UPDATE productos SET actualizado_en = :a WHERE id = :id'
-            : "UPDATE productos SET estado = 'apartado', apartado_en = :a2, vendido_en = NULL, actualizado_en = :a WHERE id = :id";
-        $texto = "{$p['codigo']} quedó apartado. Los botones de Comprar y Apartar se desactivaron.";
+        $cantidad = $agotado ? $p['cantidad'] : $enTienda;
+        guardar_piezas($p, $cantidad, $cantidad, $agotado ? $vendidas - $p['cantidad'] : $vendidas);
+        $texto = $cantidad > 1
+            ? "$codigo: las $cantidad piezas quedaron apartadas. Para apartar sólo una, usa “💖 Apartar 1”."
+            : "$codigo quedó apartado. Los botones de Comprar y Apartar se desactivaron.";
         break;
     case 'vendido':
-        $sql = $p['estado'] === 'vendido'
-            ? 'UPDATE productos SET actualizado_en = :a WHERE id = :id'
-            : "UPDATE productos SET estado = 'vendido', vendido_en = :a2, actualizado_en = :a WHERE id = :id";
-        $texto = "{$p['codigo']} vendido 🎉 Se verá como “Vendido” " . (int) cfg('dias_vendido', 3) . ' días.';
-        break;
-    case 'vender_uno':
-        // Se vendió una pieza: si quedan más, sólo baja la cantidad; si era la última, queda agotado.
-        if ($p['cantidad'] > 1 && $p['estado'] !== 'vendido') {
-            $sql = 'UPDATE productos SET cantidad = cantidad - 1, actualizado_en = :a WHERE id = :id AND cantidad > 1';
-            $texto = "{$p['codigo']}: se vendió 1. Quedan " . ($p['cantidad'] - 1) . '.';
-        } else {
-            $sql = $p['estado'] === 'vendido'
-                ? 'UPDATE productos SET actualizado_en = :a WHERE id = :id'
-                : "UPDATE productos SET estado = 'vendido', vendido_en = :a2, actualizado_en = :a WHERE id = :id";
-            $texto = "{$p['codigo']}: se vendió la última pieza 🎉 Se verá como “Agotado” " . (int) cfg('dias_vendido', 3) . ' días.';
+        if (!$agotado) {
+            guardar_piezas($p, 0, 0, $vendidas + $enTienda);
         }
+        $texto = "$codigo vendido 🎉 Se verá como “Agotado” $dias días.";
+        break;
+
+    /* --- Pieza por pieza --- */
+    case 'vender_uno':
+        // Se vendió una pieza libre (sin apartar).
+        if ($libres < 1) {
+            aviso("$codigo no tiene piezas libres. Si pagaron una apartada, usa “Pagó 1 apartada”.", 'error');
+            redirigir($volver);
+        }
+        guardar_piezas($p, $enTienda - 1, $apartadas, $vendidas + 1);
+        $texto = $enTienda - 1 > 0
+            ? "$codigo: se vendió 1. Quedan " . ($enTienda - 1) . ($apartadas ? ' (' . texto_apartadas($apartadas) . ').' : '.')
+            : "$codigo: se vendió la última pieza 🎉 Se verá como “Agotado” $dias días.";
+        break;
+    case 'apartar_uno':
+        if ($libres < 1) {
+            aviso("$codigo ya no tiene piezas libres para apartar.", 'error');
+            redirigir($volver);
+        }
+        guardar_piezas($p, $enTienda, $apartadas + 1, $vendidas);
+        $texto = "$codigo: " . texto_apartadas($apartadas + 1) . '. ' . ($libres - 1 > 0
+            ? 'Siguen ' . ($libres - 1) . ' a la venta.'
+            : 'Ya no quedan libres: en la tienda se ve “Apartado”.');
+        break;
+    case 'liberar_uno':
+        // La clienta ya no lo quiso: la pieza vuelve a estar a la venta.
+        if ($apartadas < 1) {
+            aviso("$codigo no tiene piezas apartadas.", 'error');
+            redirigir($volver);
+        }
+        guardar_piezas($p, $enTienda, $apartadas - 1, $vendidas);
+        $texto = "$codigo: se liberó 1 apartada. Ahora hay " . ($libres + 1) . ' a la venta.';
+        break;
+    case 'pagar_apartada':
+        // Pagaron (o se entregó) una pieza apartada: sale de la tienda y cuenta como vendida.
+        if ($apartadas < 1) {
+            aviso("$codigo no tiene piezas apartadas.", 'error');
+            redirigir($volver);
+        }
+        guardar_piezas($p, $enTienda - 1, $apartadas - 1, $vendidas + 1);
+        $texto = "$codigo: se vendió 1 apartada 🎉" . ($enTienda - 1 > 0 ? ' Quedan ' . ($enTienda - 1) . ' en la tienda.' : " Ya no quedan: se verá como “Agotado” $dias días.");
         break;
     case 'sumar_uno':
         // Llegó una pieza más. Si estaba agotado, vuelve a estar disponible con 1.
-        if ($p['estado'] === 'vendido') {
-            $sql = "UPDATE productos SET estado = 'disponible', cantidad = 1, vendido_en = NULL, actualizado_en = :a WHERE id = :id";
-            $texto = "{$p['codigo']} está disponible otra vez (1 pieza).";
+        if ($agotado) {
+            guardar_piezas($p, 1, 0, $vendidas);
+            $texto = "$codigo está disponible otra vez (1 pieza).";
         } else {
-            $sql = 'UPDATE productos SET cantidad = cantidad + 1, actualizado_en = :a WHERE id = :id AND cantidad < ' . CANTIDAD_MAXIMA;
-            $texto = "{$p['codigo']}: ahora hay " . min(CANTIDAD_MAXIMA, $p['cantidad'] + 1) . ' piezas.';
+            guardar_piezas($p, $enTienda + 1, $apartadas, $vendidas);
+            $texto = "$codigo: ahora hay " . min(CANTIDAD_MAXIMA, $enTienda + 1) . ' piezas.';
         }
         break;
     case 'ocultar':
         // Vendido, pero se quita del catálogo de inmediato.
-        $sql = "UPDATE productos SET estado = 'vendido', vendido_en = :pasado, actualizado_en = :a WHERE id = :id";
-        $texto = "{$p['codigo']} se quitó del catálogo.";
+        if (!$agotado) {
+            guardar_piezas($p, 0, 0, $vendidas + $enTienda);
+        }
+        db()->prepare("UPDATE productos SET vendido_en = :pasado, actualizado_en = :a WHERE id = :id")
+            ->execute([':pasado' => '2000-01-01 00:00:00', ':a' => ahora(), ':id' => $id]);
+        $texto = "$codigo se quitó del catálogo.";
+        break;
+    case 'costo':
+        // Desde el inventario: costo de compra por pieza.
+        $costo = leer_costo((string) ($_POST['costo'] ?? ''));
+        if ($costo === null && trim((string) ($_POST['costo'] ?? '')) !== '') {
+            aviso('Revisa el costo: escribe sólo el número, por ejemplo 85 o 18.50.', 'error');
+            redirigir($volver);
+        }
+        db()->prepare('UPDATE productos SET costo = :c, actualizado_en = :a WHERE id = :id')
+            ->execute([':c' => $costo, ':a' => ahora(), ':id' => $id]);
+        $texto = $costo === null ? "$codigo: se quitó el costo." : "$codigo: costo de compra " . dinero($costo) . ' por pieza.';
         break;
     case 'borrar':
         db()->prepare('DELETE FROM productos WHERE id = :id')->execute([':id' => $id]);
         borrar_foto($p['foto']);
-        aviso("{$p['codigo']} se borró.");
+        aviso("$codigo se borró.");
         redirigir($volver);
         // no break: redirigir() termina el script
     default:
@@ -118,14 +176,5 @@ switch ($accion) {
         redirigir($volver);
 }
 
-// Cada parámetro se usa una sola vez por consulta (requisito de MySQL).
-$params = [':a' => $ahora, ':id' => $id];
-if (str_contains($sql, ':a2')) {
-    $params[':a2'] = $ahora;
-}
-if (str_contains($sql, ':pasado')) {
-    $params[':pasado'] = '2000-01-01 00:00:00';
-}
-db()->prepare($sql)->execute($params);
 aviso($texto);
 redirigir($volver);

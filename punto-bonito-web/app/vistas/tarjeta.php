@@ -25,7 +25,7 @@ $h = 'h' . max(2, min(4, (int) ($nivelTitulo ?? 3)));
       <?php endif; ?>
       <span class="code"><?= e($p['codigo']) ?></span>
     </div>
-    <?php if ($p['estado'] === 'disponible' && $p['cantidad'] > 1): ?><span class="stock<?= $p['cantidad'] <= 2 ? ' pocas' : '' ?>"><?= e(texto_existencias($p)) ?></span><?php endif; ?>
+    <?php if ($p['estado'] === 'disponible' && ($p['cantidad'] > 1)): ?><span class="stock<?= piezas_libres($p) <= 2 ? ' pocas' : '' ?>"><?= e(texto_existencias($p)) ?></span><?php endif; ?>
     <?php if ($p['detalle'] !== ''): ?><span class="feature"><?= e($p['detalle']) ?></span><?php endif; ?>
     <?php require APP_DIR . '/vistas/botones.php'; ?>
   </div>

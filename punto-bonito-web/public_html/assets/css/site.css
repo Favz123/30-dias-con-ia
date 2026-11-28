@@ -434,3 +434,7 @@ section{padding:84px 0}
 .stock.pocas{color:#8a4b00;background:#fff4e5}
 .stock.grande{font-size:1rem;margin:4px 0 12px}
 .stock.agotado{color:#7a1f2b;background:#fbe9ec}
+
+/* Ficha: elegir cuántas piezas comprar o apartar */
+.piezas{display:flex;align-items:center;gap:10px;font-weight:700;margin:0 0 10px}
+.piezas select{min-height:44px;padding:0 12px;border-radius:12px;border:2px solid currentColor;background:#fff;font:700 1rem inherit;color:inherit}

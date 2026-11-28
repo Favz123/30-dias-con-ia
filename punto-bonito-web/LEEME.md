@@ -31,9 +31,19 @@ Catálogo de **Punto Bonito** (bolsos, monederos, cosmetiqueras, lapiceras, taza
 Si llegan varias piezas iguales, se sube **una sola foto** y en “Cantidad (piezas iguales)” se pone cuántas son. En la tienda sale “Disponibles: N”.
 
 - En la lista del panel, **− Vendí 1** resta una pieza; al vender la última, el producto pasa solo a “Agotado”. **+ Llegó 1** suma una (y si estaba agotado, lo vuelve a poner disponible).
-- Si una clienta aparta una de varias piezas, usa **− Vendí 1** (o baja la cantidad) en lugar de “Apartado”, para que las demás sigan a la venta.
+- **Apartar pieza por pieza:** en los productos con varias piezas aparece una fila extra: **💖 Apartar 1** guarda una pieza (las demás siguen a la venta), **↩ Liberar 1** la regresa a la venta si la clienta ya no la quiso, y **🎉 Pagó 1 apartada** la cuenta como vendida. Sólo cuando todas están apartadas la tienda muestra “Apartado”. Los botones Disponible / Apartado / Vendido cambian **todas** las piezas a la vez.
+- En la ficha del producto, si hay varias libres, la clienta elige **¿Cuántas piezas?** y el mensaje de WhatsApp dice “apartar 2 piezas”.
 - Si ya habías subido el mismo producto varias veces, arriba de la lista aparece **🔁 Posibles repetidos** (mismo nombre, categoría y precio). “Unir” deja una sola ficha, la más antigua, con las piezas sumadas, y borra las demás.
 - La columna `cantidad` se crea sola en la base de datos la primera vez que se abre el sitio con esta versión.
+
+### Inventario y ganancias
+
+En el panel, **📊 Inventario y ganancias** (`/admin/inventario.php`) muestra cada producto con sus piezas libres, apartadas y vendidas, y un campo **Costo por pieza** (lo que te costó; sólo lo ves tú, también está en el formulario del producto).
+
+- Arriba: **Invertido** (costo de todo lo comprado), **Vendido**, **Ganancia de lo vendido**, **Balance hoy** (lo vendido menos lo invertido: si sale en rojo, es lo que falta recuperar), lo que vale lo que hay en la tienda y la ganancia si se vende todo.
+- Filtros por categoría, “En la tienda”, “Agotados” y “Sin costo”, y **Descargar para Excel** (CSV).
+- Las cuentas usan el **precio actual**. Las ventas se cuentan con “Vendí 1”, “Pagó 1 apartada” y “Vendido”; lo que ya estaba vendido antes de esta versión cuenta sus piezas, pero las ventas hechas antes con “Vendí 1” no quedaron registradas.
+- Las columnas `apartadas`, `vendidas` y `costo` se crean solas en la base de datos.
 
 ### Subir varias fotos a la vez
 

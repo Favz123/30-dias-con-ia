@@ -52,3 +52,19 @@
     });
   });
 })();
+
+// Ficha del producto: "¿Cuántas piezas?" cambia el mensaje de Comprar y Apartar.
+(function () {
+  var sel = document.querySelector('[data-piezas]');
+  if (!sel) return;
+  var marca = encodeURIComponent('{piezas}');
+  function actualizar() {
+    var n = parseInt(sel.value, 10) || 1;
+    var texto = encodeURIComponent(n > 1 ? ' ' + n + ' piezas* de' : '*');
+    document.querySelectorAll('[data-plantilla]').forEach(function (a) {
+      a.href = a.getAttribute('data-plantilla').split(marca).join(texto);
+    });
+  }
+  sel.addEventListener('change', actualizar);
+  actualizar();
+})();

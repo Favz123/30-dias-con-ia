@@ -31,6 +31,8 @@ $f = [
     'detalle' => $p['detalle'] ?? '',
     'descripcion' => $p['descripcion'] ?? '',
     'cantidad' => isset($p['cantidad']) ? (string) max(1, $p['cantidad']) : '1',
+    'vendidas' => isset($p['vendidas']) ? (string) $p['vendidas'] : '0',
+    'costo' => isset($p['costo']) ? rtrim(rtrim(number_format($p['costo'], 2, '.', ''), '0'), '.') : '',
 ];
 $errores = [];
 
@@ -57,9 +59,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo = db();
         try {
             if ($p) {
+                // Si bajó la cantidad, las apartadas no pueden ser más que las piezas.
+                if ($p['estado'] !== 'vendido') {
+                    $datos[':apartadas'] = min($p['apartadas'], (int) $f['cantidad']);
+                    $datos[':estado'] = $datos[':apartadas'] >= (int) $f['cantidad'] ? 'apartado' : 'disponible';
+                }
+                $datos[':costo'] = leer_costo($f['costo']);
+                $datos[':vendidas'] = (int) $f['vendidas'];
                 $nuevaFoto = $hayFoto ? guardar_foto($archivo['tmp_name'], $p['codigo'], $f['nombre']) : null;
                 $sql = 'UPDATE productos SET nombre = :nombre, color = :color, categoria = :categoria, precio = :precio,
-                        detalle = :detalle, descripcion = :descripcion, cantidad = :cantidad, actualizado_en = :act'
+                        detalle = :detalle, descripcion = :descripcion, cantidad = :cantidad, costo = :costo, vendidas = :vendidas, actualizado_en = :act'
+                    . (isset($datos[':apartadas']) ? ', apartadas = :apartadas, estado = :estado' : '')
                     . ($nuevaFoto ? ', foto = :foto' : '') . ' WHERE id = :id';
                 $datos[':id'] = $p['id'];
                 if ($nuevaFoto) {
@@ -142,6 +152,18 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <small class="hint">Si te llegaron varias iguales, sube una sola foto y pon aquí cuántas son.</small>
   </label>
 
+  <label>Costo de compra por pieza ($) <small>(opcional, sólo lo ves tú)</small>
+    <input name="costo" value="<?= e($f['costo']) ?>" inputmode="decimal" pattern="[0-9,.$ ]*" placeholder="Ej. 85 o 18.50">
+    <small class="hint">Lo que te costó cada pieza. Sirve para ver tus ganancias en el <a href="/admin/inventario.php">inventario</a>.</small>
+  </label>
+
+  <?php if ($p): ?>
+    <label>Piezas vendidas en total
+      <input class="qty" name="vendidas" type="number" min="0" max="99999" step="1" value="<?= e($f['vendidas']) ?>" inputmode="numeric">
+      <small class="hint">Se suma sola con “Vendí 1”. Si vendiste piezas antes de que existiera el inventario, súmalas aquí a mano.</small>
+    </label>
+  <?php endif; ?>
+
   <label>Detalle destacado <small>(opcional)</small>
     <input name="detalle" value="<?= e($f['detalle']) ?>" maxlength="60" list="detalles" placeholder="Ej. Hecho a mano">
     <datalist id="detalles"><option value="Hecho a mano"><option value="Pieza única"><option value="Personalizable"><option value="Con cierre"><option value="Térmico"><option value="Incluye caja de regalo"><option value="Edición limitada"></datalist>
@@ -161,14 +183,20 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 
 <?php if ($p): ?>
   <section class="panel danger-zone">
-    <h2>Estado actual: <?= e(ESTADOS[$p['estado']]) ?><?= $p['estado'] !== 'vendido' ? ' · ' . e(texto_existencias($p)) : '' ?></h2>
+    <h2>Estado actual: <?= e(ESTADOS[$p['estado']]) ?><?= $p['estado'] !== 'vendido' ? ' · ' . e(texto_existencias($p)) . ($p['apartadas'] ? ' · ' . e(texto_apartadas($p['apartadas'])) : '') : '' ?></h2>
+    <?php if ($p['estado'] !== 'vendido' && $p['cantidad'] > 1): ?>
+      <p class="hint">Los botones de abajo cambian <b>todas</b> las piezas. Para una sola, usa “Apartar 1”, “Vendí 1” o “Pagó 1 apartada”.</p>
+    <?php endif; ?>
     <form method="post" action="/admin/accion.php" class="qty-row">
       <?= csrf_campo() ?>
       <input type="hidden" name="id" value="<?= $p['id'] ?>">
       <input type="hidden" name="volver" value="<?= e('/admin/editar.php?id=' . $p['id']) ?>">
-      <button class="btn" name="accion" value="vender_uno"<?= $p['estado'] === 'vendido' ? ' disabled' : '' ?>>− Vendí 1</button>
+      <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí 1</button>
       <button class="btn" name="accion" value="sumar_uno">+ Llegó 1</button>
     </form>
+    <?php if ($p['estado'] !== 'vendido' && $p['cantidad'] > 1): ?>
+      <?php $volverAqui = '/admin/editar.php?id=' . $p['id']; require APP_DIR . '/vistas/admin-apartar.php'; ?>
+    <?php endif; ?>
     <form method="post" action="/admin/accion.php" class="states wide">
       <?= csrf_campo() ?>
       <input type="hidden" name="id" value="<?= $p['id'] ?>">

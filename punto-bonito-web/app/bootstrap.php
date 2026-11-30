@@ -1458,7 +1458,7 @@ function avisar_pago_por_correo(array $pago): bool
         $lineas[] = '• ' . $n . ' × ' . ($pr ? $pr['nombre'] : 'Producto') . ' (' . $c . ')'
             . ($pr && $pr['precio'] !== null ? ' · ' . precio((int) round($pr['precio'] * $n)) : '');
     }
-    $texto = ($pago['estado'] === 'approved' ? '¡Vendiste en línea! 🎉' : 'Pago en línea') . "\n\n"
+    $texto = 'Hola, tienes una nueva venta en línea en Punto Bonito.' . "\n\n"
         . "Productos:\n" . implode("\n", $lineas) . "\n\n"
         . 'Total pagado: ' . precio((int) round((float) $pago['monto'])) . "\n"
         . 'Operación de Mercado Pago: ' . $pago['pago_id'] . (mp_modo_prueba() ? ' (PAGO DE PRUEBA)' : '') . "\n\n";
@@ -1466,14 +1466,13 @@ function avisar_pago_por_correo(array $pago): bool
         $texto .= 'Nombre: ' . $pedido['nombre'] . "\n"
             . 'WhatsApp: ' . telefono_bonito($pedido['telefono']) . "\n"
             . ($pedido['nota'] !== '' ? 'Nota: ' . $pedido['nota'] . "\n" : '')
-            . 'Escribirle: https://wa.me/52' . $pedido['telefono'] . '?text=' . rawurlencode('¡Hola, ' . $pedido['nombre'] . '! 💖 Te escribimos de Punto Bonito por tu compra en línea. ') . "\n";
+            . 'Escribirle por WhatsApp: https://wa.me/52' . $pedido['telefono'] . "\n";
     }
     if ($pago['cliente'] !== '') {
         $texto .= 'Datos en Mercado Pago: ' . $pago['cliente'] . "\n";
     }
     $texto .= "\n" . ($pago['codigo'] === 'PRUEBA' ? '' : 'Las piezas ya quedaron apartadas. ') . 'Ver todos los pagos: ' . url('/admin/pagos.php') . "\n";
-    $asunto = (mp_modo_prueba() ? '[Prueba] ' : '') . 'Nueva venta en línea · ' . precio((int) round((float) $pago['monto']))
-        . ($pedido ? ' · ' . $pedido['nombre'] : '');
+    $asunto = (mp_modo_prueba() ? '[Prueba] ' : '') . 'Nueva venta en Punto Bonito' . ($pedido ? ' - ' . $pedido['nombre'] : '');
     $ok = enviar_correo($para, $asunto, $texto);
     guardar_ajuste('correo_ultimo', date('d/m/Y H:i') . ' · ' . ($ok ? 'enviado' : 'NO se pudo enviar') . ' el aviso del pago ' . $pago['pago_id'] . ' a ' . $para);
     return $ok;

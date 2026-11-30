@@ -12,7 +12,7 @@ $p = $pago ? producto_por_codigo($pago['codigo']) : null;
 $nombre = $p ? $p['nombre'] . ' (' . $p['codigo'] . ')' : 'mi compra';
 
 $textos = [
-    'approved' => ['¡Gracias! Tu pago quedó aprobado 💖', 'Ya te apartamos tu ' . ($p ? mb_strtolower(CATEGORIAS[$p['categoria']]['singular']) : 'producto') . '. Escríbenos por WhatsApp para coordinar la entrega.',
+    'approved' => ['¡Gracias! Tu pago quedó aprobado 💖', 'Ya te apartamos tu ' . ($p ? mb_strtolower(CATEGORIAS[$p['categoria']]['singular']) : 'producto') . '. Te escribiremos al WhatsApp que nos dejaste para coordinar la entrega (o escríbenos tú).',
         "¡Hola, Punto Bonito! 💖 Ya pagué en línea $nombre. Número de operación: $pagoId. ¿Cómo coordinamos la entrega?"],
     'pending' => ['Tu pago está en proceso ⏳', 'Si pagaste en OXXO o por transferencia, puede tardar un poco en confirmarse. En cuanto se apruebe, te apartamos tu producto.',
         "¡Hola, Punto Bonito! 👋 Hice un pago en línea de $nombre que está pendiente. Número de operación: $pagoId."],

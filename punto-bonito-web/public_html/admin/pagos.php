@@ -13,6 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pagos = db()->query('SELECT * FROM pagos ORDER BY id DESC LIMIT 200')->fetchAll();
+// Personas que dejaron sus datos pero no terminaron de pagar (últimos 7 días), para darles seguimiento.
+$sinPagar = db()->prepare('SELECT * FROM pedidos WHERE creado_en >= :d AND id NOT IN (SELECT pedido_id FROM pagos WHERE pedido_id IS NOT NULL) ORDER BY id DESC LIMIT 50');
+$sinPagar->execute([':d' => date('Y-m-d H:i:s', time() - 7 * 86400)]);
+$sinPagar = $sinPagar->fetchAll();
+$waCliente = fn (string $tel, string $msg) => 'https://wa.me/52' . $tel . '?text=' . rawurlencode($msg);
 $titulo = 'Pagos en línea';
 $volver = '/admin/';
 require APP_DIR . '/vistas/admin-encabezado.php';
@@ -34,9 +39,16 @@ require APP_DIR . '/vistas/admin-encabezado.php';
               <b><?= e(ESTADOS_PAGO[$pg['estado']] ?? $pg['estado']) ?></b> · <?= e(precio((int) round((float) $pg['monto']))) ?>
               · <?= (int) $pg['piezas'] === 1 ? '1 pieza' : (int) $pg['piezas'] . ' piezas' ?><br>
               <small><?= e($pg['codigo']) ?><?= $prod ? ' · ' . e($prod['nombre']) : '' ?></small><br>
-              <small><?= e($pg['cliente'] !== '' ? $pg['cliente'] : 'Sin datos de la clienta') ?> · <?= e(date('d/m/Y H:i', strtotime($pg['creado_en']))) ?> · Operación <?= e($pg['pago_id']) ?></small>
+              <?php $ped = pedido_por_id($pg['pedido_id'] !== null ? (int) $pg['pedido_id'] : null); ?>
+              <?php if ($ped): ?>
+                <span class="cliente-pago">👤 <b><?= e($ped['nombre']) ?></b> · 📱 <?= e(telefono_bonito($ped['telefono'])) ?><?= $ped['nota'] !== '' ? '<br>📝 ' . e($ped['nota']) : '' ?></span><br>
+              <?php endif; ?>
+              <small><?= e($pg['cliente'] !== '' ? 'Mercado Pago: ' . $pg['cliente'] : ($ped ? '' : 'Sin datos de la clienta')) ?> · <?= e(date('d/m/Y H:i', strtotime($pg['creado_en']))) ?> · Operación <?= e($pg['pago_id']) ?></small>
             </span>
           </div>
+          <?php if ($ped): ?>
+            <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 💖 Te escribimos de Punto Bonito por tu compra en línea' . ($prod ? ' de ' . $prod['nombre'] : '') . '. ')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
+          <?php endif; ?>
           <?php if ($pg['estado'] !== 'approved'): ?>
             <form method="post" class="mini-form">
               <?= csrf_campo() ?>
@@ -49,4 +61,22 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     </ul>
   <?php endif; ?>
 </section>
+<?php if ($sinPagar): ?>
+<section class="panel">
+  <h2>Empezaron a pagar y no terminaron</h2>
+  <p class="hint">Dejaron sus datos en los últimos 7 días pero Mercado Pago no ha avisado de su pago. Puedes escribirles por si necesitan ayuda.</p>
+  <ul class="users">
+    <?php foreach ($sinPagar as $ped): $prod = producto_por_codigo($ped['codigo']); ?>
+      <li>
+        <div class="user-row"><span>
+          👤 <b><?= e($ped['nombre']) ?></b> · 📱 <?= e(telefono_bonito($ped['telefono'])) ?><br>
+          <small><?= e($ped['codigo']) ?><?= $prod ? ' · ' . e($prod['nombre']) : '' ?> · <?= (int) $ped['piezas'] === 1 ? '1 pieza' : (int) $ped['piezas'] . ' piezas' ?> · <?= e(date('d/m/Y H:i', strtotime($ped['creado_en']))) ?></small>
+          <?= $ped['nota'] !== '' ? '<br><small>📝 ' . e($ped['nota']) . '</small>' : '' ?>
+        </span></div>
+        <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 👋 Te escribimos de Punto Bonito. Vimos que querías pagar en línea' . ($prod ? ' ' . $prod['nombre'] : '') . '. ¿Te podemos ayudar?')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
 <?php require APP_DIR . '/vistas/admin-pie.php';

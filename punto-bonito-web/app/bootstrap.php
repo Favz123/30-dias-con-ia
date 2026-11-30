@@ -315,6 +315,36 @@ function agregar_columnas(PDO $pdo, string $driver): void
             actualizado_en DATETIME NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
+    // Datos de contacto que deja la clienta antes de pagar en línea (nombre y WhatsApp).
+    if ($driver === 'sqlite') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pedidos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            codigo TEXT NOT NULL,
+            piezas INTEGER NOT NULL DEFAULT 1,
+            nombre TEXT NOT NULL,
+            telefono TEXT NOT NULL,
+            nota TEXT NOT NULL DEFAULT '',
+            creado_en TEXT NOT NULL
+        )");
+    } else {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pedidos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            codigo VARCHAR(12) NOT NULL,
+            piezas INT UNSIGNED NOT NULL DEFAULT 1,
+            nombre VARCHAR(80) NOT NULL,
+            telefono VARCHAR(15) NOT NULL,
+            nota VARCHAR(200) NOT NULL DEFAULT '',
+            creado_en DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+    $colPagos = $driver === 'sqlite'
+        ? array_column($pdo->query('PRAGMA table_info(pagos)')->fetchAll(), 'name')
+        : $pdo->query('SHOW COLUMNS FROM pagos')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('pedido_id', $colPagos, true)) {
+        $pdo->exec($driver === 'sqlite'
+            ? 'ALTER TABLE pagos ADD COLUMN pedido_id INTEGER NULL'
+            : 'ALTER TABLE pagos ADD COLUMN pedido_id INT UNSIGNED NULL AFTER pago_id');
+    }
     // Costo de compra por pieza (sólo se ve en el panel).
     if (!in_array('costo', $columnas, true)) {
         $pdo->exec($driver === 'sqlite'
@@ -1220,7 +1250,7 @@ function mp_api(string $metodo, string $ruta, ?array $datos = null): array
 }
 
 /** Crea la orden de pago de un producto y devuelve la liga de pago (o null si falla). */
-function mp_crear_pago(array $p, int $piezas): ?string
+function mp_crear_pago(array $p, int $piezas, ?array $pedido = null): ?string
 {
     $cat = CATEGORIAS[$p['categoria']];
     [$codigo, $r] = mp_api('POST', '/checkout/preferences', [
@@ -1234,7 +1264,11 @@ function mp_crear_pago(array $p, int $piezas): ?string
             'currency_id' => 'MXN',
             'unit_price' => (float) $p['precio'],
         ]],
-        'external_reference' => $p['codigo'] . '*' . $piezas,
+        'external_reference' => $p['codigo'] . '*' . $piezas . ($pedido ? '*' . $pedido['id'] : ''),
+        ...($pedido ? ['payer' => [
+            'name' => $pedido['nombre'],
+            'phone' => ['area_code' => '52', 'number' => $pedido['telefono']],
+        ]] : []),
         'statement_descriptor' => 'PUNTO BONITO',
         'back_urls' => [
             'success' => url('/pago.php?r=aprobado'),
@@ -1264,10 +1298,11 @@ function mp_registrar_pago(string $pagoId): ?array
     if ($codigo !== 200 || empty($r['id'])) {
         return null;
     }
-    if (!preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})$/', (string) ($r['external_reference'] ?? ''), $m)) {
+    if (!preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})(?:\*(\d{1,10}))?$/', (string) ($r['external_reference'] ?? ''), $m)) {
         return null;
     }
     [$codigoProd, $piezas] = [strtoupper($m[1]), max(1, (int) $m[2])];
+    $pedidoId = !empty($m[3]) ? (int) $m[3] : null;
     $estado = (string) ($r['status'] ?? 'desconocido');
     $cliente = trim(((string) ($r['payer']['first_name'] ?? '')) . ' ' . ((string) ($r['payer']['last_name'] ?? '')));
     $correo = (string) ($r['payer']['email'] ?? '');
@@ -1282,12 +1317,12 @@ function mp_registrar_pago(string $pagoId): ?array
         $antes = $st->fetch();
         $ahora = ahora();
         if ($antes) {
-            $pdo->prepare('UPDATE pagos SET estado = :e, cliente = :cl, monto = :m, actualizado_en = :a WHERE id = :id')
-                ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':a' => $ahora, ':id' => $antes['id']]);
+            $pdo->prepare('UPDATE pagos SET estado = :e, cliente = :cl, monto = :m, pedido_id = :pe, actualizado_en = :a WHERE id = :id')
+                ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':pe' => $pedidoId, ':a' => $ahora, ':id' => $antes['id']]);
         } else {
-            $pdo->prepare('INSERT INTO pagos (pago_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
-                    VALUES (:id, :c, :p, :m, :e, :cl, :a, :a)')
-                ->execute([':id' => (string) $r['id'], ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
+            $pdo->prepare('INSERT INTO pagos (pago_id, pedido_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
+                    VALUES (:id, :pe, :c, :p, :m, :e, :cl, :a, :a)')
+                ->execute([':id' => (string) $r['id'], ':pe' => $pedidoId, ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
                     ':e' => $estado, ':cl' => $cliente, ':a' => $ahora]);
         }
         // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".
@@ -1306,6 +1341,47 @@ function mp_registrar_pago(string $pagoId): ?array
     $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');
     $st->execute([':id' => (string) $r['id']]);
     return $st->fetch() ?: null;
+}
+
+/** Guarda nombre y WhatsApp de quien va a pagar en línea. Devuelve el pedido o la lista de errores. */
+function crear_pedido(array $p, int $piezas, string $nombre, string $telefono, string $nota): array
+{
+    $nombre = trim(preg_replace('/\s+/u', ' ', $nombre));
+    $tel = preg_replace('/\D/', '', $telefono);
+    if (strlen($tel) === 12 && str_starts_with($tel, '52')) {
+        $tel = substr($tel, 2);
+    }
+    $errores = [];
+    if (mb_strlen($nombre) < 3 || mb_strlen($nombre) > 80) {
+        $errores[] = 'Escribe tu nombre (como aparece en WhatsApp está bien).';
+    }
+    if (strlen($tel) !== 10) {
+        $errores[] = 'Escribe tu número de WhatsApp a 10 dígitos, por ejemplo 981 123 4567.';
+    }
+    if ($errores) {
+        return ['errores' => $errores];
+    }
+    $pdo = db();
+    $pdo->prepare('INSERT INTO pedidos (codigo, piezas, nombre, telefono, nota, creado_en) VALUES (:c, :p, :n, :t, :o, :a)')
+        ->execute([':c' => $p['codigo'], ':p' => $piezas, ':n' => $nombre, ':t' => $tel,
+            ':o' => mb_substr(trim($nota), 0, 200), ':a' => ahora()]);
+    return ['id' => (int) $pdo->lastInsertId(), 'nombre' => $nombre, 'telefono' => $tel];
+}
+
+function pedido_por_id(?int $id): ?array
+{
+    if (!$id) {
+        return null;
+    }
+    $st = db()->prepare('SELECT * FROM pedidos WHERE id = :id');
+    $st->execute([':id' => $id]);
+    return $st->fetch() ?: null;
+}
+
+/** "9811234567" → "981 123 4567". */
+function telefono_bonito(string $tel): string
+{
+    return substr($tel, 0, 3) . ' ' . substr($tel, 3, 3) . ' ' . substr($tel, 6);
 }
 
 const ESTADOS_PAGO = [

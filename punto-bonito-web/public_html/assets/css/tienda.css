@@ -171,3 +171,17 @@ footer a{color:#ffd23f}
 .pie-wa{margin:0 0 6px}
 @media(max-width:700px){.ficha{grid-template-columns:1fr}}
 @media(max-width:600px){.prod .nom{font-size:15px}}
+/* Datos de contacto antes de pagar en línea */
+.pagar{max-width:560px;margin:0 auto;background:#fff;border-radius:22px;padding:clamp(16px,3vw,28px);box-shadow:0 14px 30px -20px #3a0c20aa}
+.pagar h1{font:700 clamp(24px,3vw,32px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:16px 0 6px}
+.pagar-prod{display:flex;gap:14px;align-items:center;background:#f6eafb;border-radius:16px;padding:10px}
+.pagar-prod img{width:84px;height:84px;object-fit:cover;border-radius:12px;flex:none}
+.pagar-prod b,.pagar-prod span{display:block}.pagar-prod .precio{font:700 18px Fredoka,sans-serif;color:#6d1a3a}
+.form-pagar{display:grid;gap:12px;margin-top:10px}
+.form-pagar label{display:grid;gap:4px;font-weight:800}
+.form-pagar input{font:16px Nunito,sans-serif;padding:12px 14px;border:2px solid #e2cdee;border-radius:14px;min-height:48px}
+.form-pagar input:focus{border-color:var(--morado);outline:none;box-shadow:0 0 0 4px #6b2fa022}
+.btn-pagar{min-height:52px;border:0;border-radius:999px;background:#009ee3;color:#fff;font:800 17px Nunito,sans-serif;cursor:pointer}
+.btn-pagar:focus-visible{outline:3px solid var(--morado);outline-offset:2px}
+.errores{background:#ffe3ea;border-radius:14px;padding:8px 14px;color:#8a1035;font-weight:700}.errores p{margin:4px 0}
+.trampa{position:absolute;left:-9999px}

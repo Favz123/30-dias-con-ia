@@ -92,5 +92,5 @@ Diseño y desarrollo: [Favzstudio.com](https://favzstudio.com)
 
 1. En Mercado Pago → **Tus integraciones** → crea una aplicación (Checkout Pro) y copia el **Access Token de producción** (empieza con `APP_USR-`).
 2. En el panel de la tienda entra a **⚙️ Ajustes** y pégalo. El panel lo revisa con Mercado Pago antes de guardarlo.
-3. Desde ese momento cada producto disponible con precio muestra **💳 Pagar en línea**. Al aprobarse el pago, la pieza se aparta sola y aparece en **💳 Pagos en línea**.
+3. Desde ese momento cada producto disponible con precio muestra **💳 Pagar en línea**. Antes de pagar, la clienta deja su nombre y WhatsApp. Al aprobarse el pago, la pieza se aparta sola y aparece en **💳 Pagos en línea**.
 4. Aviso de pagos (webhook): `https://puntobonito.store/mp-aviso.php` (se manda solo en cada orden; no hace falta configurarlo).

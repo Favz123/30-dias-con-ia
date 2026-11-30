@@ -109,7 +109,7 @@ footer a{color:#ffd23f}
 @media(max-width:900px){.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
  .top{flex-wrap:wrap;justify-content:center;gap:10px}.buscar{flex-basis:100%}
- .menu{flex-wrap:nowrap;justify-content:space-between;gap:0;padding:4px 6px}.menu a,.menu button{padding:8px 7px;gap:3px;font-size:clamp(13px,3.9vw,15px)}.menu svg:not(.flecha){display:none}.sub{left:auto;right:0}
+ .menu{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-around;gap:0 2px;padding:2px 6px}.menu a,.menu button{justify-content:center;min-height:40px;padding:6px 8px;gap:3px;font-size:clamp(14px,4vw,16px)}.menu svg:not(.flecha){display:none}.sub{left:auto;right:0}.sub a{justify-content:flex-start}
  .hero img{aspect-ratio:1080/400}.etq{display:none}
  .slide{grid-template-columns:1fr;padding:22px 56px;min-height:220px}.slide p{font-size:16px}
  .prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.prod .cuerpo{padding:10px}.prod h2{font-size:15px}.acc{grid-template-columns:1fr}.acc a{font-size:13px;min-height:40px}

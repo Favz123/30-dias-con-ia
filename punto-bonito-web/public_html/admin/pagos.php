@@ -26,6 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirigir('/admin/pagos.php');
 }
 
+// Al abrir esta página se revisan solos los pagos recientes en Mercado Pago (máximo cada 5 minutos),
+// por si algún aviso automático no llegó.
+if ((string) cfg('mp_access_token', '') !== '' && time() - (int) ajuste('mp_ultima_busqueda') > 300) {
+    guardar_ajuste('mp_ultima_busqueda', (string) time());
+    mp_buscar_pagos_recientes();
+}
 $pagos = db()->query('SELECT * FROM pagos ORDER BY id DESC LIMIT 200')->fetchAll();
 // Personas que dejaron sus datos pero no terminaron de pagar (últimos 7 días), para darles seguimiento.
 $sinPagar = db()->prepare('SELECT * FROM pedidos WHERE creado_en >= :d AND id NOT IN (SELECT pedido_id FROM pagos WHERE pedido_id IS NOT NULL) ORDER BY id DESC LIMIT 50');
@@ -65,6 +71,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <button class="btn primary block" type="submit">🔄 Buscar pagos en Mercado Pago</button>
   </form>
   <?php if ((string) ajuste('mp_ultimo_aviso') !== ''): ?><p class="hint">Último aviso automático de Mercado Pago: <?= e((string) ajuste('mp_ultimo_aviso')) ?></p><?php endif; ?>
+  <?php if ((string) ajuste('mp_ultimo_error') !== ''): ?><p class="hint">Último error de Mercado Pago: <?= e((string) ajuste('mp_ultimo_error')) ?></p><?php endif; ?>
   <?php if ((string) ajuste('correo_ultimo') !== ''): ?><p class="hint">Último correo de venta: <?= e((string) ajuste('correo_ultimo')) ?></p><?php endif; ?>
 </section>
 

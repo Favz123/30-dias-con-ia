@@ -20,6 +20,12 @@ foreach (categorias_activas() as $clave => $t) {
     }
     echo '<url><loc>', e(url('/categoria/' . $t['slug'])), '</loc><changefreq>daily</changefreq><priority>0.9</priority></url>', "\n";
 }
+// Secciones que juntan varias categorías (Accesorios, Tazas y termos).
+foreach (SECCIONES as $slug => $sec) {
+    if (count($sec['cats']) > 1 && array_sum(array_map(fn ($c) => $conteo[$c] ?? 0, $sec['cats'])) > 0) {
+        echo '<url><loc>', e(url('/seccion/' . $slug)), '</loc><changefreq>daily</changefreq><priority>0.9</priority></url>', "\n";
+    }
+}
 foreach ($st as $fila) {
     echo '<url><loc>', e(url('/producto/' . $fila['codigo'])), '</loc><lastmod>', e(date('Y-m-d', strtotime($fila['actualizado_en']))), '</lastmod>';
     if ($fila['foto'] !== '') {

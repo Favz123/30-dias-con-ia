@@ -15,8 +15,18 @@ if (!is_file($rutaConfig)) {
 }
 $GLOBALS['CFG'] = require $rutaConfig;
 
+/** WhatsApp de la tienda (52 + 10 dígitos). Se puede cambiar desde el panel: /admin/ajustes.php */
+const WHATSAPP_TIENDA = '529813619343';
+
 function cfg(string $clave, $defecto = null)
 {
+    // Lo que se cambia desde el panel (Ajustes) manda sobre config.php.
+    if ($clave === 'whatsapp') {
+        return ajuste('whatsapp') ?: WHATSAPP_TIENDA;
+    }
+    if ($clave === 'mp_access_token') {
+        return ajuste('mp_access_token') ?: ($GLOBALS['CFG'][$clave] ?? $defecto);
+    }
     return $GLOBALS['CFG'][$clave] ?? $defecto;
 }
 
@@ -275,6 +285,35 @@ function agregar_columnas(PDO $pdo, string $driver): void
             ? 'ALTER TABLE productos ADD COLUMN vendidas INTEGER NOT NULL DEFAULT 0'
             : 'ALTER TABLE productos ADD COLUMN vendidas INT UNSIGNED NOT NULL DEFAULT 0 AFTER apartadas');
         $pdo->exec("UPDATE productos SET vendidas = cantidad WHERE estado = 'vendido'");
+    }
+    // Ajustes que se cambian desde el panel y pagos en línea (Mercado Pago).
+    if ($driver === 'sqlite') {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pagos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pago_id TEXT UNIQUE NOT NULL,
+            codigo TEXT NOT NULL,
+            piezas INTEGER NOT NULL DEFAULT 1,
+            monto REAL NOT NULL DEFAULT 0,
+            estado TEXT NOT NULL,
+            cliente TEXT NOT NULL DEFAULT '',
+            creado_en TEXT NOT NULL,
+            actualizado_en TEXT NOT NULL
+        )");
+    } else {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ajustes (clave VARCHAR(40) PRIMARY KEY, valor TEXT NOT NULL)
+            ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS pagos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            pago_id VARCHAR(40) NOT NULL UNIQUE,
+            codigo VARCHAR(12) NOT NULL,
+            piezas INT UNSIGNED NOT NULL DEFAULT 1,
+            monto DECIMAL(10,2) NOT NULL DEFAULT 0,
+            estado VARCHAR(20) NOT NULL,
+            cliente VARCHAR(160) NOT NULL DEFAULT '',
+            creado_en DATETIME NOT NULL,
+            actualizado_en DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
     // Costo de compra por pieza (sólo se ve en el panel).
     if (!in_array('costo', $columnas, true)) {
@@ -734,19 +773,15 @@ function jsonld_tienda(): array
             ], categorias_activas())),
         ],
     ];
-    $redes = array_values(array_filter([cfg('instagram') ? 'https://www.instagram.com/' . cfg('instagram') . '/' : '', (string) cfg('facebook', '')]));
-    if ($redes) {
-        $tienda['sameAs'] = $redes;
-    }
-    if (cfg('direccion') || cfg('ciudad')) {
-        $tienda['address'] = array_filter([
-            '@type' => 'PostalAddress',
-            'streetAddress' => (string) cfg('direccion'),
-            'addressLocality' => (string) cfg('ciudad'),
-            'addressRegion' => (string) cfg('estado'),
-            'addressCountry' => 'MX',
-        ]);
-    }
+    $tienda['sameAs'] = array_values(TIENDA_REDES);
+    $tienda['hasMap'] = TIENDA_UBICACION;
+    $tienda['address'] = array_filter([
+        '@type' => 'PostalAddress',
+        'streetAddress' => TIENDA_DIRECCION,
+        'addressLocality' => (string) (cfg('ciudad') ?: 'San Francisco de Campeche'),
+        'addressRegion' => (string) (cfg('estado') ?: 'Campeche'),
+        'addressCountry' => 'MX',
+    ]);
     $tel = preg_replace('/\D/', '', (string) cfg('whatsapp'));
     if (whatsapp_configurado()) {
         $tienda['telephone'] = '+' . $tel;
@@ -1109,3 +1144,222 @@ function sugerir_busqueda(string $q, bool $sinResultados): ?string
     }
     return $cambio ? implode(' ', $palabras) : null;
 }
+
+/* ---------- Ajustes que se cambian desde el panel ---------- */
+function ajuste(string $clave): ?string
+{
+    if (!array_key_exists('AJUSTES', $GLOBALS)) {
+        $GLOBALS['AJUSTES'] = [];
+        try {
+            $GLOBALS['AJUSTES'] = db()->query('SELECT clave, valor FROM ajustes')->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (Throwable $e) {
+            // Sin base de datos todavía: se usan los valores de config.php.
+        }
+    }
+    $v = $GLOBALS['AJUSTES'][$clave] ?? null;
+    return $v === null || $v === '' ? null : (string) $v;
+}
+
+function guardar_ajuste(string $clave, string $valor): void
+{
+    $pdo = db();
+    $pdo->prepare('DELETE FROM ajustes WHERE clave = :c')->execute([':c' => $clave]);
+    if ($valor !== '') {
+        $pdo->prepare('INSERT INTO ajustes (clave, valor) VALUES (:c, :v)')->execute([':c' => $clave, ':v' => $valor]);
+    }
+    unset($GLOBALS['AJUSTES']);
+}
+
+/* ---------- Pagos en línea con Mercado Pago (Checkout Pro) ----------
+ * Se activa solo cuando en el panel (Ajustes) se guarda el Access Token de producción.
+ * Flujo: botón "Pagar en línea" → /pagar.php crea la orden en Mercado Pago y manda a la clienta a pagar →
+ * Mercado Pago avisa a /mp-aviso.php → si el pago está aprobado, se apartan las piezas pagadas y
+ * el pago aparece en /admin/pagos.php. La entrega se coordina por WhatsApp como siempre.
+ */
+function mp_configurado(): bool
+{
+    return (string) cfg('mp_access_token', '') !== '';
+}
+
+/** Llama a la API de Mercado Pago. Devuelve [código HTTP, respuesta como arreglo]. */
+function mp_api(string $metodo, string $ruta, ?array $datos = null): array
+{
+    $url = 'https://api.mercadopago.com' . $ruta;
+    $cabeceras = [
+        'Authorization: Bearer ' . cfg('mp_access_token', ''),
+        'Content-Type: application/json',
+    ];
+    if ($metodo === 'POST') {
+        $cabeceras[] = 'X-Idempotency-Key: ' . bin2hex(random_bytes(16));
+    }
+    $cuerpo = $datos !== null ? json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => $metodo,
+            CURLOPT_HTTPHEADER => $cabeceras,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+        ]);
+        if ($cuerpo !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $cuerpo);
+        }
+        $resp = curl_exec($ch);
+        $codigo = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+    } else {
+        $ctx = stream_context_create(['http' => [
+            'method' => $metodo, 'header' => implode("\r\n", $cabeceras), 'content' => (string) $cuerpo,
+            'timeout' => 20, 'ignore_errors' => true,
+        ]]);
+        $resp = @file_get_contents($url, false, $ctx);
+        $codigo = isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m) ? (int) $m[1] : 0;
+    }
+    $json = is_string($resp) ? json_decode($resp, true) : null;
+    return [$codigo, is_array($json) ? $json : []];
+}
+
+/** Crea la orden de pago de un producto y devuelve la liga de pago (o null si falla). */
+function mp_crear_pago(array $p, int $piezas): ?string
+{
+    $cat = CATEGORIAS[$p['categoria']];
+    [$codigo, $r] = mp_api('POST', '/checkout/preferences', [
+        'items' => [[
+            'id' => $p['codigo'],
+            'title' => mb_substr($p['nombre'], 0, 200),
+            'description' => $cat['singular'] . ' · Punto Bonito · ' . $p['codigo'],
+            'picture_url' => url(foto_url($p)),
+            'category_id' => 'others',
+            'quantity' => $piezas,
+            'currency_id' => 'MXN',
+            'unit_price' => (float) $p['precio'],
+        ]],
+        'external_reference' => $p['codigo'] . '*' . $piezas,
+        'statement_descriptor' => 'PUNTO BONITO',
+        'back_urls' => [
+            'success' => url('/pago.php?r=aprobado'),
+            'pending' => url('/pago.php?r=pendiente'),
+            'failure' => url('/pago.php?r=fallido'),
+        ],
+        'auto_return' => 'approved',
+        'notification_url' => url('/mp-aviso.php'),
+    ]);
+    if ($codigo < 200 || $codigo >= 300) {
+        error_log('Mercado Pago: no se pudo crear el pago (' . $codigo . ') ' . json_encode($r));
+        return null;
+    }
+    return $r['init_point'] ?? null;
+}
+
+/**
+ * Revisa un pago con Mercado Pago (nunca se confía en lo que llega en el aviso) y lo guarda.
+ * Si está aprobado por primera vez, aparta las piezas pagadas. Devuelve el pago guardado o null.
+ */
+function mp_registrar_pago(string $pagoId): ?array
+{
+    if (!preg_match('/^\d{1,30}$/', $pagoId) || !mp_configurado()) {
+        return null;
+    }
+    [$codigo, $r] = mp_api('GET', '/v1/payments/' . $pagoId);
+    if ($codigo !== 200 || empty($r['id'])) {
+        return null;
+    }
+    if (!preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})$/', (string) ($r['external_reference'] ?? ''), $m)) {
+        return null;
+    }
+    [$codigoProd, $piezas] = [strtoupper($m[1]), max(1, (int) $m[2])];
+    $estado = (string) ($r['status'] ?? 'desconocido');
+    $cliente = trim(((string) ($r['payer']['first_name'] ?? '')) . ' ' . ((string) ($r['payer']['last_name'] ?? '')));
+    $correo = (string) ($r['payer']['email'] ?? '');
+    $cliente = mb_substr(trim($cliente . ($correo !== '' ? ' · ' . $correo : '')), 0, 160);
+    $monto = (float) ($r['transaction_amount'] ?? 0);
+
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');
+        $st->execute([':id' => (string) $r['id']]);
+        $antes = $st->fetch();
+        $ahora = ahora();
+        if ($antes) {
+            $pdo->prepare('UPDATE pagos SET estado = :e, cliente = :cl, monto = :m, actualizado_en = :a WHERE id = :id')
+                ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':a' => $ahora, ':id' => $antes['id']]);
+        } else {
+            $pdo->prepare('INSERT INTO pagos (pago_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
+                    VALUES (:id, :c, :p, :m, :e, :cl, :a, :a)')
+                ->execute([':id' => (string) $r['id'], ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
+                    ':e' => $estado, ':cl' => $cliente, ':a' => $ahora]);
+        }
+        // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".
+        if ($estado === 'approved' && (!$antes || $antes['estado'] !== 'approved')) {
+            $prod = producto_por_codigo($codigoProd);
+            if ($prod && $prod['estado'] !== 'vendido') {
+                guardar_piezas($prod, $prod['cantidad'], $prod['apartadas'] + $piezas, $prod['vendidas']);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('Mercado Pago: no se pudo guardar el pago ' . $pagoId . ': ' . $e->getMessage());
+        return null;
+    }
+    $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');
+    $st->execute([':id' => (string) $r['id']]);
+    return $st->fetch() ?: null;
+}
+
+const ESTADOS_PAGO = [
+    'approved' => 'Pagado', 'pending' => 'Pendiente', 'in_process' => 'En revisión', 'authorized' => 'Autorizado',
+    'rejected' => 'Rechazado', 'cancelled' => 'Cancelado', 'refunded' => 'Devuelto', 'charged_back' => 'Contracargo',
+];
+
+/* ---------- Secciones del menú de la tienda ----------
+ * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;
+ * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>.
+ * 'menu' => true: aparece dentro del desplegable de Accesorios.
+ */
+const SECCIONES = [
+    'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL']],
+    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB']],
+    'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
+    'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
+    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
+    'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN']],
+    'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
+    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
+    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP']],
+    'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
+    'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
+    'carteras'       => ['nombre' => 'Carteras',       'cats' => ['CAR'], 'menu' => true],
+    'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
+    'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
+    'espejos'        => ['nombre' => 'Espejos',        'cats' => ['ESP'], 'menu' => true],
+];
+
+function seccion_url(string $slug): string
+{
+    $s = SECCIONES[$slug] ?? null;
+    return $s && count($s['cats']) === 1 ? '/categoria/' . CATEGORIAS[$s['cats'][0]]['slug'] : '/seccion/' . $slug;
+}
+
+/** La sección de una categoría (para las migas de la ficha del producto). */
+function seccion_de_categoria(string $clave): string
+{
+    foreach (SECCIONES as $slug => $s) {
+        if ($s['cats'] === [$clave]) {
+            return $slug;
+        }
+    }
+    return CATEGORIAS[$clave]['slug'];
+}
+
+/** Datos de la tienda que salen arriba y en el pie. */
+const TIENDA_DIRECCION = 'Av. Luis Donaldo Colosio Murrieta 27';
+const TIENDA_REFERENCIAS = 'A un lado de Tortillerías Kilo y de En Busca de Closet, justo enfrente de Mimikal World';
+const TIENDA_UBICACION = 'https://share.google/JwAinq6QfcLP03lUG';
+const TIENDA_REDES = [
+    'tiktok'    => 'https://www.tiktok.com/@punto.bonito.campe',
+    'facebook'  => 'https://www.facebook.com/share/1CQhB8N7kL/',
+    'instagram' => 'https://www.instagram.com/puntobonitocampeche/',
+];
+

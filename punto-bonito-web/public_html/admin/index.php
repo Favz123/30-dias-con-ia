@@ -71,11 +71,13 @@ $titulo = 'Mis productos';
 require APP_DIR . '/vistas/admin-encabezado.php';
 ?>
 <?php if (!whatsapp_configurado()): ?>
-  <p class="aviso-wa">⚠️ Falta el número de WhatsApp de la tienda: los botones de la tienda todavía no llegan a nadie. Se configura en <b>app/config.php</b> (<code>whatsapp</code>).</p>
+  <p class="aviso-wa">⚠️ Falta el número de WhatsApp de la tienda: los botones de la tienda todavía no llegan a nadie. Ponlo en <a href="/admin/ajustes.php">Ajustes de la tienda</a>.</p>
 <?php endif; ?>
 <div class="atajos">
   <a class="bulk-link" href="/admin/carga-masiva.php">📚 Subir varios a la vez</a>
   <a class="bulk-link" href="/admin/inventario.php">📊 Inventario y ganancias</a>
+  <a class="bulk-link" href="/admin/pagos.php">💳 Pagos en línea</a>
+  <a class="bulk-link" href="/admin/ajustes.php">⚙️ Ajustes (WhatsApp y Mercado Pago)</a>
 </div>
 
 <section class="stats" aria-label="Resumen">

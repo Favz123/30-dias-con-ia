@@ -8,7 +8,6 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px)}
-.aviso{background:#3a0c20;color:#fff;text-align:center;font-size:13px;padding:6px 12px}
 /* encabezado */
 header{background:#fff;position:relative;overflow:hidden}
 header::before,header::after{content:"";position:absolute;top:-30px;width:180px;height:140px;background:radial-gradient(circle at 30% 40%,#ffd23f55 0 18%,transparent 19%),radial-gradient(circle at 60% 30%,#e0287d33 0 16%,transparent 17%),radial-gradient(circle at 45% 70%,#6b2fa033 0 14%,transparent 15%);pointer-events:none}
@@ -117,7 +116,7 @@ footer a{color:#ffd23f}
  .tj{flex-direction:column;text-align:center}.tj img{width:80%}
 }
 @media(prefers-reduced-motion:reduce){.pista{scroll-behavior:auto}.tj{transition:none}}
-/* Solo en la página de prueba con productos reales */
+/* Tarjetas con productos reales */
 .prod .foto img{object-fit:cover;padding:0}
 .prod h2 a{text-decoration:none;color:inherit}
 .prod .tag.nuevo{top:auto;bottom:8px;background:var(--amarillo);color:#3a0c20}
@@ -145,3 +144,30 @@ footer a{color:#ffd23f}
 .pie-ubica p{margin:0;font-size:15px;line-height:1.5}.pie-ubica p span{opacity:.85}
 .b-ubi{background:#3a9a3f!important;color:#fff!important}.b-ubi svg{width:20px;height:20px}
 @media(max-width:600px){.ubica-top .ref{display:none}}
+/* Tienda publicada: botón de pago, ficha del producto y accesibilidad */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.prod .nom{font:800 16px/1.25 Nunito,sans-serif;margin:0}
+.prod .nom a{text-decoration:none;color:inherit}
+.acc .p{grid-column:1/-1;background:#009ee3;color:#fff}
+.ficha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,4vw,44px);align-items:start;background:#fff;border-radius:22px;padding:clamp(12px,2.4vw,26px);box-shadow:0 14px 30px -20px #3a0c20aa}
+.ficha-foto{margin:0;position:relative;border-radius:16px;overflow:hidden;background:#f6eafb}
+.ficha-foto img{display:block;width:100%;height:auto}
+.ficha-foto .cinta{position:absolute;inset:auto 0 0 0;background:#6d1a3acc;color:#fff;text-align:center;font-weight:800;padding:6px}
+.ficha-info h1{font:700 clamp(26px,3.4vw,38px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:10px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px;background:#f3e6fb;color:var(--morado)}
+.chip.fuerte{background:#6d1a3a;color:#fff}.chip.nuevo{background:var(--amarillo);color:#3a0c20}
+.ficha-precio{font:700 30px Fredoka,sans-serif;color:#6d1a3a;margin:0}
+.ficha-info .cod{color:var(--muted);margin:2px 0 10px;font-size:14px}
+.stock{font-weight:700;margin:0 0 10px}.stock b{color:var(--wa)}.stock.pocas b{color:var(--magenta)}.stock.agotado{color:#999}
+.desc{white-space:normal;margin:0 0 14px}
+.piezas{display:flex;align-items:center;gap:10px;font-weight:800;margin:0 0 12px}
+.piezas select{font:700 16px Nunito,sans-serif;padding:8px 12px;border-radius:12px;border:2px solid #e2cdee;background:#fff}
+.acc.grande{gap:8px}.acc.grande a,.acc.grande .off{min-height:48px;font-size:16px;display:flex;align-items:center;justify-content:center;border-radius:999px;font-weight:800}
+.nota-pago{font-size:14px;color:var(--muted);margin:8px 0 0}
+.compartir{margin-top:14px;background:none;border:2px dashed #d9c3e6;border-radius:999px;padding:10px 18px;font:700 15px Nunito,sans-serif;color:var(--morado);cursor:pointer;min-height:44px}
+.sub-tit{font:700 clamp(24px,3vw,32px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:10px 0 16px}
+.ver-mas{background:var(--morado);color:#fff}
+.pie-wa{margin:0 0 6px}
+@media(max-width:700px){.ficha{grid-template-columns:1fr}}
+@media(max-width:600px){.prod .nom{font-size:15px}}

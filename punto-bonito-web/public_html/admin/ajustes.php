@@ -54,6 +54,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirigir('/admin/ajustes.php');
             }
         }
+    } elseif ($accion === 'correo') {
+        $correo = trim(mb_substr((string) ($_POST['correo_avisos'] ?? ''), 0, 120));
+        if ($correo !== '' && !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            $errores['correo'] = 'Ese correo no parece válido. Ejemplo: tunombre@gmail.com';
+        } else {
+            guardar_ajuste('correo_avisos', $correo);
+            aviso($correo !== '' ? "Listo: cada venta en línea te llegará a $correo." : 'Ya no se mandarán correos de las ventas.');
+            redirigir('/admin/ajustes.php');
+        }
+    } elseif ($accion === 'correo_prueba') {
+        $correo = (string) ajuste('correo_avisos');
+        $ok = $correo !== '' && enviar_correo($correo, 'Correo de prueba · Punto Bonito',
+            "¡Hola! Este es un correo de prueba de tu tienda.\n\nAsí te llegará el aviso cada vez que alguien pague en línea, con los productos, el total, su nombre y su WhatsApp.\n\n" . url('/admin/pagos.php') . "\n");
+        aviso($ok ? "Correo de prueba enviado a $correo. Si no lo ves en unos minutos, revisa Spam o Promociones." : 'No se pudo enviar el correo de prueba. Revisa la dirección.', $ok ? 'ok' : 'error');
+        redirigir('/admin/ajustes.php');
     } elseif ($accion === 'carrito') {
         $publico = ($_POST['carrito'] ?? '') === 'publico';
         guardar_ajuste('carrito', $publico ? 'publico' : '');
@@ -91,6 +106,25 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   </label>
   <button class="btn primary block" type="submit">Guardar número</button>
 </form>
+
+<form class="panel" method="post" autocomplete="off">
+  <?= csrf_campo() ?>
+  <input type="hidden" name="accion" value="correo">
+  <h2>📧 Aviso de ventas por correo</h2>
+  <p class="hint">Cada vez que alguien pague en línea te llega un correo con los productos, el total, su nombre, su WhatsApp y su nota.</p>
+  <?php if (!empty($errores['correo'])): ?><div class="error"><p><?= e($errores['correo']) ?></p></div><?php endif; ?>
+  <label>Tu correo
+    <input type="email" name="correo_avisos" value="<?= e((string) ajuste('correo_avisos')) ?>" placeholder="tunombre@gmail.com" autocomplete="email">
+  </label>
+  <button class="btn primary block" type="submit">Guardar correo</button>
+</form>
+<?php if ((string) ajuste('correo_avisos') !== ''): ?>
+<form class="panel" method="post" style="margin-top:-8px">
+  <?= csrf_campo() ?>
+  <input type="hidden" name="accion" value="correo_prueba">
+  <button class="btn block" type="submit">Mandarme un correo de prueba</button>
+</form>
+<?php endif; ?>
 
 <form class="panel" method="post">
   <?= csrf_campo() ?>

@@ -1370,7 +1370,8 @@ function mp_registrar_pago(string $pagoId): ?array
                     ':e' => $estado, ':cl' => $cliente, ':a' => $ahora]);
         }
         // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".
-        if ($estado === 'approved' && (!$antes || $antes['estado'] !== 'approved')) {
+        $recienAprobado = $estado === 'approved' && (!$antes || $antes['estado'] !== 'approved');
+        if ($recienAprobado) {
             foreach ($articulos as [$c, $n]) {
                 $prod = producto_por_codigo($c);
                 if ($prod && $prod['estado'] !== 'vendido') {
@@ -1386,7 +1387,70 @@ function mp_registrar_pago(string $pagoId): ?array
     }
     $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');
     $st->execute([':id' => (string) $r['id']]);
-    return $st->fetch() ?: null;
+    $guardado = $st->fetch() ?: null;
+    if ($guardado && $recienAprobado) {
+        avisar_pago_por_correo($guardado);   // una sola vez por pago
+    }
+    return $guardado;
+}
+
+/* ---------- Aviso por correo de cada venta en línea ---------- */
+
+/** Manda un correo de texto con mail() del hosting. Devuelve true si el servidor lo aceptó. */
+function enviar_correo(string $para, string $asunto, string $texto): bool
+{
+    if (!filter_var($para, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    $host = parse_url((string) cfg('sitio_url'), PHP_URL_HOST) ?: 'puntobonito.store';
+    $host = preg_replace('/^www\./', '', (string) $host);
+    $de = 'avisos@' . $host;
+    $cabeceras = implode("\r\n", [
+        'From: ' . mb_encode_mimeheader('Punto Bonito', 'UTF-8') . ' <' . $de . '>',
+        'Reply-To: ' . $de,
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+    ]);
+    try {
+        return @mail($para, mb_encode_mimeheader($asunto, 'UTF-8'), $texto, $cabeceras, '-f' . $de);
+    } catch (Throwable $e) {
+        error_log('No se pudo mandar el correo: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/** Correo a la dueña cuando se aprueba un pago: productos, total y datos de quien compró. */
+function avisar_pago_por_correo(array $pago): bool
+{
+    $para = (string) ajuste('correo_avisos');
+    if ($para === '') {
+        return false;
+    }
+    $pedido = pedido_por_id($pago['pedido_id'] !== null ? (int) $pago['pedido_id'] : null);
+    $lineas = [];
+    foreach ($pedido ? articulos_pedido($pedido) : [[$pago['codigo'], (int) $pago['piezas']]] as [$c, $n]) {
+        $pr = producto_por_codigo($c);
+        $lineas[] = '• ' . $n . ' × ' . ($pr ? $pr['nombre'] : 'Producto') . ' (' . $c . ')'
+            . ($pr && $pr['precio'] !== null ? ' · ' . precio((int) round($pr['precio'] * $n)) : '');
+    }
+    $texto = ($pago['estado'] === 'approved' ? '¡Vendiste en línea! 🎉' : 'Pago en línea') . "\n\n"
+        . "Productos:\n" . implode("\n", $lineas) . "\n\n"
+        . 'Total pagado: ' . precio((int) round((float) $pago['monto'])) . "\n"
+        . 'Operación de Mercado Pago: ' . $pago['pago_id'] . (mp_modo_prueba() ? ' (PAGO DE PRUEBA)' : '') . "\n\n";
+    if ($pedido) {
+        $texto .= 'Nombre: ' . $pedido['nombre'] . "\n"
+            . 'WhatsApp: ' . telefono_bonito($pedido['telefono']) . "\n"
+            . ($pedido['nota'] !== '' ? 'Nota: ' . $pedido['nota'] . "\n" : '')
+            . 'Escribirle: https://wa.me/52' . $pedido['telefono'] . '?text=' . rawurlencode('¡Hola, ' . $pedido['nombre'] . '! 💖 Te escribimos de Punto Bonito por tu compra en línea. ') . "\n";
+    }
+    if ($pago['cliente'] !== '') {
+        $texto .= 'Datos en Mercado Pago: ' . $pago['cliente'] . "\n";
+    }
+    $texto .= "\nLas piezas ya quedaron apartadas. Ver todos los pagos: " . url('/admin/pagos.php') . "\n";
+    $asunto = (mp_modo_prueba() ? '[Prueba] ' : '') . 'Nueva venta en línea · ' . precio((int) round((float) $pago['monto']))
+        . ($pedido ? ' · ' . $pedido['nombre'] : '');
+    return enviar_correo($para, $asunto, $texto);
 }
 
 /* ---------- Carrito ----------

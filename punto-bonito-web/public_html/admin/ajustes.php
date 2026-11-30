@@ -69,6 +69,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             "¡Hola! Este es un correo de prueba de tu tienda.\n\nAsí te llegará el aviso cada vez que alguien pague en línea, con los productos, el total, su nombre y su WhatsApp.\n\n" . url('/admin/pagos.php') . "\n");
         aviso($ok ? "Correo de prueba enviado a $correo. Si no lo ves en unos minutos, revisa Spam o Promociones." : 'No se pudo enviar el correo de prueba. Revisa la dirección.', $ok ? 'ok' : 'error');
         redirigir('/admin/ajustes.php');
+    } elseif ($accion === 'mp_revisar') {
+        // Crea un cobro de $10 sin producto para ver si Mercado Pago acepta la orden y con qué vendedor.
+        [$cod, $r] = mp_api('POST', '/checkout/preferences', [
+            'items' => [['id' => 'PRUEBA', 'title' => 'Prueba de Punto Bonito', 'quantity' => 1, 'currency_id' => 'MXN', 'unit_price' => 10.0]],
+            'back_urls' => ['success' => url('/pago.php?r=aprobado'), 'pending' => url('/pago.php?r=pendiente'), 'failure' => url('/pago.php?r=fallido')],
+            'auto_return' => 'approved',
+        ]);
+        if ($cod >= 200 && $cod < 300 && !empty($r['init_point'])) {
+            $_SESSION['mp_revision'] = ['ok' => true, 'vendedor' => (string) ($r['collector_id'] ?? ''),
+                'liga' => str_starts_with((string) cfg('mp_access_token', ''), 'TEST-') && !empty($r['sandbox_init_point']) ? $r['sandbox_init_point'] : $r['init_point']];
+            aviso('Mercado Pago aceptó crear un cobro de prueba de $10. Ábrelo abajo para probar el pago.');
+        } else {
+            mp_anotar_error('crear el cobro de revisión', $cod, $r);
+            $_SESSION['mp_revision'] = ['ok' => false];
+            aviso('Mercado Pago NO aceptó crear el cobro. Mira el último error abajo.', 'error');
+        }
+        redirigir('/admin/ajustes.php');
     } elseif ($accion === 'carrito') {
         $publico = ($_POST['carrito'] ?? '') === 'publico';
         guardar_ajuste('carrito', $publico ? 'publico' : '');
@@ -88,7 +105,7 @@ $cuentaConectada = null;
 if ($tokenGuardado !== '' && mp_modo_prueba()) {
     [$cod, $yo] = mp_api('GET', '/users/me');
     if ($cod === 200) {
-        $cuentaConectada = ['nombre' => (string) ($yo['nickname'] ?? ''), 'prueba' => in_array('test_user', (array) ($yo['tags'] ?? []), true)];
+        $cuentaConectada = ['nombre' => (string) ($yo['nickname'] ?? ''), 'id' => (string) ($yo['id'] ?? ''), 'prueba' => in_array('test_user', (array) ($yo['tags'] ?? []), true)];
     }
 }
 $titulo = 'Ajustes de la tienda';
@@ -148,8 +165,24 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <?php if ($cuentaConectada && !$cuentaConectada['prueba'] && str_starts_with($tokenGuardado, 'APP_USR-')): ?>
       <div class="error"><p>⚠️ El token guardado es de tu cuenta <b>real</b> (<?= e($cuentaConectada['nombre']) ?>), por eso Mercado Pago dice “Una de las partes con la que intentas hacer el pago es de prueba”. Cámbialo abajo por el Access Token de la aplicación del <b>vendedor de prueba</b>.</p></div>
     <?php elseif ($cuentaConectada): ?>
-      <p class="hint">Cuenta conectada: <b><?= e($cuentaConectada['nombre']) ?></b><?= $cuentaConectada['prueba'] ? ' (vendedor de prueba ✅)' : '' ?>.</p>
+      <p class="hint">Cuenta conectada: <b><?= e($cuentaConectada['nombre']) ?></b> (ID <?= e($cuentaConectada['id']) ?>)<?= $cuentaConectada['prueba'] ? ' · vendedor de prueba ✅' : '' ?>.</p>
     <?php endif; ?>
+    <div class="revisar-mp" style="background:#f6f1ff;border-radius:14px;padding:12px;margin:10px 0">
+      <b>🔎 Revisar la conexión</b>
+      <?php $rev = $_SESSION['mp_revision'] ?? null; unset($_SESSION['mp_revision']); ?>
+      <?php if ($rev && $rev['ok']): ?>
+        <p class="hint">✅ Mercado Pago aceptó el cobro (vendedor ID <?= e($rev['vendedor']) ?>). Ábrelo en una <b>ventana de incógnito</b>, entra con el <b>comprador de prueba</b> y paga con la tarjeta de prueba y titular APRO:</p>
+        <p><a class="btn block" href="<?= e($rev['liga']) ?>" target="_blank" rel="noopener">Abrir cobro de prueba de $10</a></p>
+      <?php endif; ?>
+      <?php if ((string) ajuste('mp_ultimo_error') !== ''): ?>
+        <p class="hint">Último error de Mercado Pago: <code><?= e((string) ajuste('mp_ultimo_error')) ?></code></p>
+      <?php endif; ?>
+      <form method="post">
+        <?= csrf_campo() ?>
+        <input type="hidden" name="accion" value="mp_revisar">
+        <button class="btn block" type="submit">Crear un cobro de prueba de $10</button>
+      </form>
+    </div>
     <ol class="hint">
       <li>Abre un producto de la tienda <b>en este mismo navegador</b> y toca <b>💳 Pagar en línea</b>. Llena tu nombre y WhatsApp.</li>
       <li>En Mercado Pago entra con tu <b>usuario de prueba comprador</b> (si te lo pide) y paga con una tarjeta de prueba, por ejemplo Mastercard <code>5474 9254 3267 0366</code>, CVV <code>123</code>, vencimiento <code>11/30</code>, y como nombre del titular escribe <code>APRO</code> (pago aprobado) u <code>OTHE</code> (pago rechazado).</li>

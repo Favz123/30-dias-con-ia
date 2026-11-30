@@ -348,6 +348,11 @@ function agregar_columnas(PDO $pdo, string $driver): void
     $colPagos = $driver === 'sqlite'
         ? array_column($pdo->query('PRAGMA table_info(pagos)')->fetchAll(), 'name')
         : $pdo->query('SHOW COLUMNS FROM pagos')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('orden_id', $colPagos, true)) {   // "merchant order" de Mercado Pago
+        $pdo->exec($driver === 'sqlite'
+            ? "ALTER TABLE pagos ADD COLUMN orden_id TEXT NOT NULL DEFAULT ''"
+            : "ALTER TABLE pagos ADD COLUMN orden_id VARCHAR(40) NOT NULL DEFAULT ''");
+    }
     if (!in_array('pedido_id', $colPagos, true)) {
         $pdo->exec($driver === 'sqlite'
             ? 'ALTER TABLE pagos ADD COLUMN pedido_id INTEGER NULL'
@@ -1355,6 +1360,7 @@ function mp_registrar_pago(string $pagoId): ?array
     $correo = (string) ($r['payer']['email'] ?? '');
     $cliente = mb_substr(trim($cliente . ($correo !== '' ? ' · ' . $correo : '')), 0, 160);
     $monto = (float) ($r['transaction_amount'] ?? 0);
+    $ordenId = preg_replace('/\D/', '', (string) ($r['order']['id'] ?? ''));
 
     $pdo = db();
     $pdo->beginTransaction();
@@ -1364,12 +1370,12 @@ function mp_registrar_pago(string $pagoId): ?array
         $antes = $st->fetch();
         $ahora = ahora();
         if ($antes) {
-            $pdo->prepare('UPDATE pagos SET estado = :e, cliente = :cl, monto = :m, pedido_id = :pe, actualizado_en = :a WHERE id = :id')
-                ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':pe' => $pedidoId, ':a' => $ahora, ':id' => $antes['id']]);
+            $pdo->prepare('UPDATE pagos SET estado = :e, cliente = :cl, monto = :m, pedido_id = :pe, orden_id = :o, actualizado_en = :a WHERE id = :id')
+                ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':pe' => $pedidoId, ':o' => $ordenId, ':a' => $ahora, ':id' => $antes['id']]);
         } else {
-            $pdo->prepare('INSERT INTO pagos (pago_id, pedido_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
-                    VALUES (:id, :pe, :c, :p, :m, :e, :cl, :a, :a)')
-                ->execute([':id' => (string) $r['id'], ':pe' => $pedidoId, ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
+            $pdo->prepare('INSERT INTO pagos (pago_id, pedido_id, orden_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
+                    VALUES (:id, :pe, :o, :c, :p, :m, :e, :cl, :a, :a)')
+                ->execute([':id' => (string) $r['id'], ':pe' => $pedidoId, ':o' => $ordenId, ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
                     ':e' => $estado, ':cl' => $cliente, ':a' => $ahora]);
         }
         // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".

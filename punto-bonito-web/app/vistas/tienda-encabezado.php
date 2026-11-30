@@ -9,7 +9,7 @@ $og_imagen = $og_imagen ?? url('/assets/img/og-image.jpg');
 $og_imagen_alt = $og_imagen_alt ?? 'Logo de Punto Bonito: mandala de colores con un bolso al centro';
 $seccionActual = $seccionActual ?? '';
 $q = $q ?? '';
-$v = '?v=6';
+$v = '?v=7';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',

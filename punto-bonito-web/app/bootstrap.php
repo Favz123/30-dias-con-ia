@@ -1474,7 +1474,32 @@ function avisar_pago_por_correo(array $pago): bool
     $texto .= "\n" . ($pago['codigo'] === 'PRUEBA' ? '' : 'Las piezas ya quedaron apartadas. ') . 'Ver todos los pagos: ' . url('/admin/pagos.php') . "\n";
     $asunto = (mp_modo_prueba() ? '[Prueba] ' : '') . 'Nueva venta en línea · ' . precio((int) round((float) $pago['monto']))
         . ($pedido ? ' · ' . $pedido['nombre'] : '');
-    return enviar_correo($para, $asunto, $texto);
+    $ok = enviar_correo($para, $asunto, $texto);
+    guardar_ajuste('correo_ultimo', date('d/m/Y H:i') . ' · ' . ($ok ? 'enviado' : 'NO se pudo enviar') . ' el aviso del pago ' . $pago['pago_id'] . ' a ' . $para);
+    return $ok;
+}
+
+/** Busca en Mercado Pago los pagos de los últimos días y registra los de la tienda (por si algún aviso no llegó). */
+function mp_buscar_pagos_recientes(int $dias = 7): int
+{
+    $desde = gmdate('Y-m-d\TH:i:s.000\Z', time() - $dias * 86400);
+    $hasta = gmdate('Y-m-d\TH:i:s.000\Z', time() + 3600);
+    [$cod, $r] = mp_api('GET', '/v1/payments/search?' . http_build_query([
+        'sort' => 'date_created', 'criteria' => 'desc', 'range' => 'date_created',
+        'begin_date' => $desde, 'end_date' => $hasta, 'limit' => 50,
+    ]));
+    if ($cod !== 200) {
+        mp_anotar_error('buscar pagos recientes', $cod, $r);
+        return -1;
+    }
+    $n = 0;
+    foreach ((array) ($r['results'] ?? []) as $pg) {
+        $ref = (string) ($pg['external_reference'] ?? '');
+        if ($ref !== '' && preg_match('/^(PED-\d+|PRUEBA-\d+|[A-Za-z]{1,3}-\d{1,6}\*\d{1,3}(\*\d+)?)$/', $ref) && mp_registrar_pago((string) ($pg['id'] ?? ''))) {
+            $n++;
+        }
+    }
+    return $n;
 }
 
 /* ---------- Carrito ----------

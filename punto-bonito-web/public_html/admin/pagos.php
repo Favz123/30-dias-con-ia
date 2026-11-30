@@ -22,6 +22,10 @@ $articulosHtml = function (?array $ped, string $codigo, int $piezas): string {
     $lista = $ped ? articulos_pedido($ped) : [[$codigo, $piezas]];
     $html = [];
     foreach ($lista as [$c, $n]) {
+        if ($c === 'PRUEBA') {
+            $html[] = 'Cobro de prueba de $10 (no aparta nada)';
+            continue;
+        }
         $pr = producto_por_codigo($c);
         $html[] = e($n . ' × ' . ($pr ? $pr['nombre'] : 'Producto') . ' (' . $c . ')');
     }

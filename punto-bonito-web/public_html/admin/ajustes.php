@@ -75,6 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'items' => [['id' => 'PRUEBA', 'title' => 'Prueba de Punto Bonito', 'quantity' => 1, 'currency_id' => 'MXN', 'unit_price' => 10.0]],
             'back_urls' => ['success' => url('/pago.php?r=aprobado'), 'pending' => url('/pago.php?r=pendiente'), 'failure' => url('/pago.php?r=fallido')],
             'auto_return' => 'approved',
+            'external_reference' => 'PRUEBA-' . time(),
+            'notification_url' => url('/mp-aviso.php'),
         ]);
         if ($cod >= 200 && $cod < 300 && !empty($r['init_point'])) {
             $_SESSION['mp_revision'] = ['ok' => true, 'vendedor' => (string) ($r['collector_id'] ?? ''),

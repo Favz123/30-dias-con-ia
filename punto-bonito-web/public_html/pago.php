@@ -9,7 +9,7 @@ $estado = $pago['estado'] ?? match ((string) ($_GET['r'] ?? '')) {
     'aprobado' => 'approved', 'pendiente' => 'pending', default => 'rejected',
 };
 $p = $pago ? producto_por_codigo($pago['codigo']) : null;
-$nombre = $p ? $p['nombre'] . ' (' . $p['codigo'] . ')' : 'mi compra';
+$nombre = $p ? $p['nombre'] . ' (' . $p['codigo'] . ')' : (($pago['codigo'] ?? '') === 'VARIOS' ? 'mi pedido del carrito' : 'mi compra');
 
 $textos = [
     'approved' => ['¡Gracias! Tu pago quedó aprobado 💖', 'Ya te apartamos tu ' . ($p ? mb_strtolower(CATEGORIAS[$p['categoria']]['singular']) : 'producto') . '. Te escribiremos al WhatsApp que nos dejaste para coordinar la entrega (o escríbenos tú).',
@@ -29,7 +29,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
 ?>
 <main class="wrap">
   <section class="lista">
-    <div class="vacio">
+    <div class="vacio"<?= $estado === 'approved' && ($pago['codigo'] ?? '') === 'VARIOS' ? ' data-vaciar-carrito' : '' ?>>
       <strong style="font-size:22px"><?= e($h1) ?></strong>
       <p><?= e($texto) ?></p>
       <?php if ($pagoId !== ''): ?><p class="cod">Número de operación: <?= e($pagoId) ?></p><?php endif; ?>

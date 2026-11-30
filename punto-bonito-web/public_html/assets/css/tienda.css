@@ -186,3 +186,27 @@ footer a{color:#ffd23f}
 .errores{background:#ffe3ea;border-radius:14px;padding:8px 14px;color:#8a1035;font-weight:700}.errores p{margin:4px 0}
 .trampa{position:absolute;left:-9999px}
 .aviso-prueba{background:#fff3c4;color:#3a0c20;text-align:center;font-weight:800;font-size:14px;padding:8px 12px}
+/* Carrito */
+.top{position:relative}
+.ir-carrito{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#f3e6fb;color:var(--morado);flex:none;margin-left:auto}
+.ir-carrito svg{width:26px;height:26px}
+.ir-carrito:hover,.ir-carrito:focus-visible{background:var(--morado);color:#fff;outline:none}
+.cuenta-carrito{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--magenta);color:#fff;font:800 13px/22px Nunito,sans-serif;text-align:center}
+.cuenta-carrito[hidden]{display:none}
+.acc .k{grid-column:1/-1;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:999px;font:800 14px Nunito,sans-serif;background:var(--amarillo);color:#3a0c20}
+.acc .k.listo{background:var(--morado);color:#fff}
+.acc.grande .k{min-height:48px;font-size:16px}
+.carrito h1{font:700 clamp(28px,4vw,40px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:0 0 14px}
+.lineas{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.linea{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:10px;box-shadow:0 10px 24px -20px #3a0c20aa}
+.linea img{width:80px;height:80px;object-fit:cover;border-radius:12px;display:block}
+.linea.agotada{opacity:.6}
+.l-info{display:grid;gap:2px}.l-nom{font-weight:800;text-decoration:none}.l-aviso{color:var(--magenta);font-weight:800;font-size:14px}
+.l-cant{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.l-cant select{font:700 16px Nunito,sans-serif;padding:6px 10px;border-radius:10px;border:2px solid #e2cdee;background:#fff;min-height:40px}
+.l-cant b{font:700 18px Fredoka,sans-serif;color:#6d1a3a}
+.quitar{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:700 14px Nunito,sans-serif;min-height:40px}
+.total{text-align:right;font-size:20px;margin:14px 4px 20px}.total b{font:700 26px Fredoka,sans-serif;color:#6d1a3a}
+.carrito .pagar h2{font:700 clamp(22px,3vw,28px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:0 0 6px}
+.btn-wa-pedido{min-height:52px;border:0;border-radius:999px;background:var(--wa);color:#fff;font:800 17px Nunito,sans-serif;cursor:pointer}
+@media(max-width:600px){.top{padding-right:70px}.ir-carrito{position:absolute;right:max(3vw,14px);top:20px}.linea{grid-template-columns:64px minmax(0,1fr)}.linea img{width:64px;height:64px}.l-cant{grid-column:1/-1;justify-content:space-between}}

@@ -24,6 +24,7 @@ $pagable = mp_configurado() && $p['estado'] === 'disponible' && $p['precio'] !==
       <a class="c" href="<?= $waP('comprar') ?>" target="_blank" rel="noopener">Comprar</a>
       <a class="a" href="<?= $waP('apartar') ?>" target="_blank" rel="noopener">Apartar</a>
       <a class="i" href="<?= $waP('info') ?>" target="_blank" rel="noopener">Más info</a>
+      <?php if (carrito_visible() && piezas_libres($p) > 0): ?><button type="button" class="k" data-agregar="<?= e($p['codigo']) ?>" data-max="<?= min(10, piezas_libres($p)) ?>">🛒 Agregar al carrito</button><?php endif; ?>
       <?php if ($pagable): ?><a class="p" href="/pagar.php?c=<?= e(rawurlencode($p['codigo'])) ?>" rel="nofollow">💳 Pagar en línea</a><?php endif; ?>
      <?php elseif ($p['estado'] === 'apartado'): ?>
       <span class="off">Apartado</span>

@@ -17,6 +17,16 @@ $pagos = db()->query('SELECT * FROM pagos ORDER BY id DESC LIMIT 200')->fetchAll
 $sinPagar = db()->prepare('SELECT * FROM pedidos WHERE creado_en >= :d AND id NOT IN (SELECT pedido_id FROM pagos WHERE pedido_id IS NOT NULL) ORDER BY id DESC LIMIT 50');
 $sinPagar->execute([':d' => date('Y-m-d H:i:s', time() - 7 * 86400)]);
 $sinPagar = $sinPagar->fetchAll();
+// Lista de productos de un pedido (carrito o un solo producto), uno por renglón.
+$articulosHtml = function (?array $ped, string $codigo, int $piezas): string {
+    $lista = $ped ? articulos_pedido($ped) : [[$codigo, $piezas]];
+    $html = [];
+    foreach ($lista as [$c, $n]) {
+        $pr = producto_por_codigo($c);
+        $html[] = e($n . ' × ' . ($pr ? $pr['nombre'] : 'Producto') . ' (' . $c . ')');
+    }
+    return '<small>' . implode('<br>', $html) . '</small>';
+};
 $waCliente = fn (string $tel, string $msg) => 'https://wa.me/52' . $tel . '?text=' . rawurlencode($msg);
 $titulo = 'Pagos en línea';
 $volver = '/admin/';
@@ -41,8 +51,8 @@ require APP_DIR . '/vistas/admin-encabezado.php';
             <span>
               <b><?= e(ESTADOS_PAGO[$pg['estado']] ?? $pg['estado']) ?></b> · <?= e(precio((int) round((float) $pg['monto']))) ?>
               · <?= (int) $pg['piezas'] === 1 ? '1 pieza' : (int) $pg['piezas'] . ' piezas' ?><br>
-              <small><?= e($pg['codigo']) ?><?= $prod ? ' · ' . e($prod['nombre']) : '' ?></small><br>
               <?php $ped = pedido_por_id($pg['pedido_id'] !== null ? (int) $pg['pedido_id'] : null); ?>
+              <?= $articulosHtml($ped, $pg['codigo'], (int) $pg['piezas']) ?><br>
               <?php if ($ped): ?>
                 <span class="cliente-pago">👤 <b><?= e($ped['nombre']) ?></b> · 📱 <?= e(telefono_bonito($ped['telefono'])) ?><?= $ped['nota'] !== '' ? '<br>📝 ' . e($ped['nota']) : '' ?></span><br>
               <?php endif; ?>
@@ -73,10 +83,11 @@ require APP_DIR . '/vistas/admin-encabezado.php';
       <li>
         <div class="user-row"><span>
           👤 <b><?= e($ped['nombre']) ?></b> · 📱 <?= e(telefono_bonito($ped['telefono'])) ?><br>
-          <small><?= e($ped['codigo']) ?><?= $prod ? ' · ' . e($prod['nombre']) : '' ?> · <?= (int) $ped['piezas'] === 1 ? '1 pieza' : (int) $ped['piezas'] . ' piezas' ?> · <?= e(date('d/m/Y H:i', strtotime($ped['creado_en']))) ?></small>
+          <?= $articulosHtml($ped, $ped['codigo'], (int) $ped['piezas']) ?><br>
+          <small><?= e(date('d/m/Y H:i', strtotime($ped['creado_en']))) ?></small>
           <?= $ped['nota'] !== '' ? '<br><small>📝 ' . e($ped['nota']) . '</small>' : '' ?>
         </span></div>
-        <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 👋 Te escribimos de Punto Bonito. Vimos que querías pagar en línea' . ($prod ? ' ' . $prod['nombre'] : '') . '. ¿Te podemos ayudar?')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
+        <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 👋 Te escribimos de Punto Bonito. Vimos que querías pagar en línea' . ($prod ? ' ' . $prod['nombre'] : ' tu pedido') . '. ¿Te podemos ayudar?')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
       </li>
     <?php endforeach; ?>
   </ul>

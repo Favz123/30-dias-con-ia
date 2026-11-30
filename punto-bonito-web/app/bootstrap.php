@@ -1330,6 +1330,7 @@ function mp_registrar_pago(string $pagoId): ?array
     }
     [$codigo, $r] = mp_api('GET', '/v1/payments/' . $pagoId);
     if ($codigo !== 200 || empty($r['id'])) {
+        mp_anotar_error('consultar el pago ' . $pagoId, $codigo, $r);
         return null;
     }
     $ref = (string) ($r['external_reference'] ?? '');
@@ -1339,6 +1340,7 @@ function mp_registrar_pago(string $pagoId): ?array
         $pedidoId = (int) $m[1];
         $pedido = pedido_por_id($pedidoId);
         if (!$pedido) {
+            guardar_ajuste('mp_ultimo_error', date('d/m/Y H:i') . " · El pago $pagoId es del pedido $pedidoId, pero ese pedido no existe en la tienda");
             return null;
         }
         foreach (articulos_pedido($pedido) as [$c, $n]) {
@@ -1353,7 +1355,7 @@ function mp_registrar_pago(string $pagoId): ?array
         $pedidoId = !empty($m[3]) ? (int) $m[3] : null;
         $articulos[] = [$codigoProd, $piezas];
     } else {
-        return null;
+        return null;   // pago que no es de la tienda (por ejemplo, un cobro hecho desde la app)
     }
     $estado = (string) ($r['status'] ?? 'desconocido');
     $cliente = trim(((string) ($r['payer']['first_name'] ?? '')) . ' ' . ((string) ($r['payer']['last_name'] ?? '')));
@@ -1392,6 +1394,7 @@ function mp_registrar_pago(string $pagoId): ?array
     } catch (Throwable $e) {
         $pdo->rollBack();
         error_log('Mercado Pago: no se pudo guardar el pago ' . $pagoId . ': ' . $e->getMessage());
+        guardar_ajuste('mp_ultimo_error', date('d/m/Y H:i') . " · No se pudo guardar el pago $pagoId: " . mb_substr($e->getMessage(), 0, 200));
         return null;
     }
     $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');

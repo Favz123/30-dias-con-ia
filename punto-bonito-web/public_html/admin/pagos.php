@@ -60,13 +60,13 @@ require APP_DIR . '/vistas/admin-encabezado.php';
               <?php if ($ped): ?>
                 <span class="cliente-pago">👤 <b><?= e($ped['nombre']) ?></b> · 📱 <?= e(telefono_bonito($ped['telefono'])) ?><?= $ped['nota'] !== '' ? '<br>📝 ' . e($ped['nota']) : '' ?></span><br>
               <?php endif; ?>
-              <small><?= e($pg['cliente'] !== '' ? 'Mercado Pago: ' . $pg['cliente'] : ($ped ? '' : 'Sin datos de la clienta')) ?> · <?= e(date('d/m/Y H:i', strtotime($pg['creado_en']))) ?> · Operación <?= e($pg['pago_id']) ?></small>
+              <small><?= e($pg['cliente'] !== '' ? 'Mercado Pago: ' . $pg['cliente'] : ($ped ? '' : 'Sin datos de la clienta')) ?> · <?= e(date('d/m/Y H:i', strtotime($pg['creado_en']))) ?> · Operación (Payment ID) <?= e($pg['pago_id']) ?><?= ($pg['orden_id'] ?? '') !== '' ? ' · Orden (Merchant order) ' . e($pg['orden_id']) : '' ?></small>
             </span>
           </div>
           <?php if ($ped): ?>
             <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 💖 Te escribimos de Punto Bonito por tu compra en línea' . ($prod ? ' de ' . $prod['nombre'] : '') . '. ')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
           <?php endif; ?>
-          <?php if ($pg['estado'] !== 'approved'): ?>
+          <?php if ($pg['estado'] !== 'approved' || ($pg['orden_id'] ?? '') === ''): ?>
             <form method="post" class="mini-form">
               <?= csrf_campo() ?>
               <input type="hidden" name="pago_id" value="<?= e($pg['pago_id']) ?>">

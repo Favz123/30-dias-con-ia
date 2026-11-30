@@ -24,6 +24,9 @@ const PRUEBA_SECCIONES = [
     'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN']],
     'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
 ];
+const PRUEBA_UBICACION = 'https://share.google/JwAinq6QfcLP03lUG';
+const PRUEBA_DIRECCION = 'Av. Luis Donaldo Colosio Murrieta 27';
+const PRUEBA_REFERENCIAS = 'A un lado de Tortillerías Kilo y de En Busca de Closet, justo enfrente de Mimikal World';
 const PRUEBA_REDES = [
     'tiktok'    => 'https://www.tiktok.com/@punto.bonito.campe',
     'facebook'  => 'https://www.facebook.com/share/1CQhB8N7kL/',
@@ -81,7 +84,7 @@ $ico = [
     'facebook'  => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/></svg>',
     'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
 ];
-$v = '?v=4';
+$v = '?v=5';
 ?><!DOCTYPE html>
 <html lang="es-MX">
 <head>
@@ -96,6 +99,7 @@ $v = '?v=4';
 <link rel="stylesheet" href="/assets/css/prueba.css<?= $v ?>">
 </head>
 <body>
+<a class="ubica-top" href="<?= e(PRUEBA_UBICACION) ?>" <?= $ext ?>><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span><?= e(PRUEBA_DIRECCION) ?><span class="ref"> · enfrente de Mimikal World</span></span><b>Cómo llegar</b></a>
 <div class="aviso">Versión de prueba del nuevo diseño. La tienda actual sigue en <a href="/" style="color:#ffd23f">puntobonito.store</a>.</div>
 
 <header>
@@ -224,6 +228,10 @@ $v = '?v=4';
 </main>
 
 <footer>
+ <div class="pie-ubica">
+  <p><strong>Visítanos en la tienda</strong><br><?= e(PRUEBA_DIRECCION) ?><br><span><?= e(PRUEBA_REFERENCIAS) ?></span></p>
+  <a class="btn b-ubi" href="<?= e(PRUEBA_UBICACION) ?>" <?= $ext ?>><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>Ver ubicación en el mapa</a>
+ </div>
  <div class="pie-redes">
   <a href="<?= e(PRUEBA_REDES['tiktok']) ?>" <?= $ext ?> aria-label="TikTok"><?= $ico['tiktok'] ?></a>
   <a href="<?= e(PRUEBA_REDES['facebook']) ?>" <?= $ext ?> aria-label="Facebook"><?= $ico['facebook'] ?></a>

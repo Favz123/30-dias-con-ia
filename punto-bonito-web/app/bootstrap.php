@@ -1290,7 +1290,7 @@ function mp_crear_pago(array $p, int $piezas, ?array $pedido = null): ?string
             'unit_price' => (float) $p['precio'],
         ]],
         'external_reference' => $p['codigo'] . '*' . $piezas . ($pedido ? '*' . $pedido['id'] : ''),
-        ...($pedido ? ['payer' => [
+        ...($pedido && !mp_modo_prueba() ? ['payer' => [
             'name' => $pedido['nombre'],
             'phone' => ['area_code' => '52', 'number' => $pedido['telefono']],
         ]] : []),
@@ -1304,7 +1304,7 @@ function mp_crear_pago(array $p, int $piezas, ?array $pedido = null): ?string
         'notification_url' => url('/mp-aviso.php'),
     ]);
     if ($codigo < 200 || $codigo >= 300) {
-        error_log('Mercado Pago: no se pudo crear el pago (' . $codigo . ') ' . json_encode($r));
+        mp_anotar_error('crear el pago', $codigo, $r);
         return null;
     }
     // Con tokens TEST- Mercado Pago usa la página de pago de pruebas (sandbox).
@@ -1392,6 +1392,17 @@ function mp_registrar_pago(string $pagoId): ?array
         avisar_pago_por_correo($guardado);   // una sola vez por pago
     }
     return $guardado;
+}
+
+/** Guarda el último error de Mercado Pago para verlo en Ajustes (y en el log del servidor). */
+function mp_anotar_error(string $que, int $codigo, array $r): void
+{
+    $detalle = (string) ($r['message'] ?? $r['error'] ?? '');
+    if (!empty($r['cause'][0]['description'])) {
+        $detalle .= ' · ' . $r['cause'][0]['description'];
+    }
+    error_log('Mercado Pago: no se pudo ' . $que . ' (' . $codigo . ') ' . json_encode($r));
+    guardar_ajuste('mp_ultimo_error', date('d/m/Y H:i') . " · No se pudo $que (código $codigo)" . ($detalle !== '' ? ': ' . mb_substr($detalle, 0, 200) : ''));
 }
 
 /* ---------- Aviso por correo de cada venta en línea ---------- */
@@ -1595,7 +1606,8 @@ function mp_crear_pago_carrito(array $lineas, array $pedido): ?string
     [$codigo, $r] = mp_api('POST', '/checkout/preferences', [
         'items' => $items,
         'external_reference' => 'PED-' . $pedido['id'],
-        'payer' => ['name' => $pedido['nombre'], 'phone' => ['area_code' => '52', 'number' => $pedido['telefono']]],
+        // En modo prueba no se mandan datos del comprador: Mercado Pago usa los del comprador de prueba.
+        ...(!mp_modo_prueba() ? ['payer' => ['name' => $pedido['nombre'], 'phone' => ['area_code' => '52', 'number' => $pedido['telefono']]]] : []),
         'statement_descriptor' => 'PUNTO BONITO',
         'back_urls' => [
             'success' => url('/pago.php?r=aprobado'),
@@ -1606,7 +1618,7 @@ function mp_crear_pago_carrito(array $lineas, array $pedido): ?string
         'notification_url' => url('/mp-aviso.php'),
     ]);
     if ($codigo < 200 || $codigo >= 300) {
-        error_log('Mercado Pago: no se pudo crear el pago del carrito (' . $codigo . ') ' . json_encode($r));
+        mp_anotar_error('crear el pago del carrito', $codigo, $r);
         return null;
     }
     if (str_starts_with((string) cfg('mp_access_token', ''), 'TEST-') && !empty($r['sandbox_init_point'])) {

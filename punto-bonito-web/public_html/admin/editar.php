@@ -128,7 +128,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 
   <fieldset class="sizes">
     <legend>Categoría</legend>
-    <?php foreach (CATEGORIAS as $clave => $t): ?>
+    <?php foreach (categorias_activas($f['categoria']) as $clave => $t): ?>
       <label><input type="radio" name="categoria" value="<?= e($clave) ?>" required<?= $f['categoria'] === $clave ? ' checked' : '' ?>><span><b><?= e($t['icono']) ?></b><?= e($t['nombre']) ?></span></label>
     <?php endforeach; ?>
   </fieldset>

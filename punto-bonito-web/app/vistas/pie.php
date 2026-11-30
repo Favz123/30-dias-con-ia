@@ -10,7 +10,7 @@
       <?php if (cfg('direccion')): ?><p>📍 <?= e((string) cfg('direccion')) ?></p><?php endif; ?>
     </div>
     <nav class="foot-cats" aria-label="Categorías">
-      <?php foreach (CATEGORIAS as $c): ?><a href="/categoria/<?= e($c['slug']) ?>"><?= e($c['nombre']) ?></a><?php endforeach; ?>
+      <?php foreach (categorias_activas() as $c): ?><a href="/categoria/<?= e($c['slug']) ?>"><?= e($c['nombre']) ?></a><?php endforeach; ?>
     </nav>
     <div class="foot-links">
       <a href="<?= e($waGeneral) ?>" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> <?= e(whatsapp_configurado() ? telefono_legible() : 'WhatsApp') ?></a>

@@ -124,7 +124,7 @@ require APP_DIR . '/vistas/encabezado.php';
         <span class="script">¿qué se te antoja hoy?</span>
       </header>
       <ul class="cat-grid">
-        <?php foreach (CATEGORIAS as $clave => $c): ?>
+        <?php foreach (categorias_activas() as $clave => $c): ?>
           <li><a class="cat-tile c-<?= e($c['color']) ?><?= $conteo[$clave] === 0 ? ' vacia' : '' ?>" href="/categoria/<?= e($c['slug']) ?>#catalogo">
             <span class="ico-cat" aria-hidden="true"><?= e($c['icono']) ?></span>
             <strong><?= e($c['nombre']) ?></strong>
@@ -158,7 +158,7 @@ require APP_DIR . '/vistas/encabezado.php';
 
       <nav class="filters" aria-label="Filtrar por categoría">
         <a class="filter" href="/#catalogo"<?= !$categoria ? ' aria-current="page"' : '' ?>>Todo <span class="count"><?= $totalVisibles ?></span></a>
-        <?php foreach (CATEGORIAS as $clave => $c): ?>
+        <?php foreach (categorias_activas() as $clave => $c): ?>
           <?php if ($conteo[$clave] === 0 && $categoria !== $clave) continue; ?>
           <a class="filter" href="/categoria/<?= e($c['slug']) ?>#catalogo"<?= $categoria === $clave ? ' aria-current="page"' : '' ?>><span class="fi" aria-hidden="true"><?= e($c['icono']) ?></span><?= e($c['nombre']) ?> <span class="count"><?= $conteo[$clave] ?></span></a>
         <?php endforeach; ?>

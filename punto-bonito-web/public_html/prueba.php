@@ -8,14 +8,21 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 // Secciones del nuevo menú → categorías reales del catálogo.
 const PRUEBA_SECCIONES = [
     'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL']],
-    'libros'         => ['nombre' => 'Libros',         'cats' => []],   // todavía no existe la categoría
+    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB']],
     'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
     'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
-    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER']],
-    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'COS']],
-    'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA']],
-    'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON']],
-    'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS']],
+    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
+    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP', 'PLU', 'MAN']],
+    // Lo que aparece en el desplegable de Accesorios, en este orden:
+    'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
+    'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
+    'carteras'       => ['nombre' => 'Carteras',       'cats' => ['CAR'], 'menu' => true],
+    'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
+    'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
+    'espejos'        => ['nombre' => 'Espejos',        'cats' => ['ESP'], 'menu' => true],
+    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU'], 'menu' => true],
+    'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN'], 'menu' => true],
+    'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
 ];
 const PRUEBA_REDES = [
     'tiktok'    => 'https://www.tiktok.com/@punto.bonito.campe',
@@ -32,9 +39,24 @@ $productos = [];
 $total = 0;
 $listado = $sec !== null || $q !== '';
 
+$sugerida = null;
+$q2 = (string) ($_GET['q2'] ?? '') === '1';   // "buscar exactamente lo que escribí"
 if ($q !== '') {
     [$productos, $total] = buscar_productos(null, $q, '', $pagina, $porPagina);
-    $tituloLista = 'Resultados para “' . $q . '”';
+    if (!$q2) {
+        $sugerida = sugerir_busqueda($q, $total === 0);
+        if ($sugerida !== null && slug($sugerida) !== slug($q)) {
+            [$prodSug, $totalSug] = buscar_productos(null, $sugerida, '', $pagina, $porPagina);
+            if ($totalSug > 0 || $total === 0) {
+                [$productos, $total] = [$prodSug, $totalSug];
+            } else {
+                $sugerida = null;
+            }
+        } else {
+            $sugerida = null;
+        }
+    }
+    $tituloLista = 'Resultados para “' . ($sugerida ?? $q) . '”';
 } elseif ($sec) {
     $tituloLista = $sec['nombre'];
     if (count($sec['cats']) === 1) {
@@ -50,7 +72,7 @@ if ($q !== '') {
     }
 }
 $paginas = max(1, (int) ceil($total / $porPagina));
-$base = 'prueba.php?' . ($q !== '' ? 'q=' . rawurlencode($q) : 'seccion=' . rawurlencode($seccion));
+$base = 'prueba.php?' . ($q !== '' ? 'q=' . rawurlencode($sugerida ?? $q) . '&q2=1' : 'seccion=' . rawurlencode($seccion));
 
 $wa = fn (string $m) => e(whatsapp_link($m));
 $ext = 'target="_blank" rel="noopener"';
@@ -59,7 +81,7 @@ $ico = [
     'facebook'  => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/></svg>',
     'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
 ];
-$v = '?v=1';
+$v = '?v=2';
 ?><!DOCTYPE html>
 <html lang="es-MX">
 <head>
@@ -86,17 +108,17 @@ $v = '?v=1';
  </div>
 </header>
 
-<nav aria-label="Secciones">
+<nav class="barra" aria-label="Secciones">
  <ul class="menu">
   <li><a href="prueba.php?seccion=bolsos"<?= $seccion === 'bolsos' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Bolsos</a></li>
   <li><a href="prueba.php?seccion=libros"<?= $seccion === 'libros' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z"/></svg>Libros</a></li>
   <li><a href="prueba.php?seccion=tazas"<?= $seccion === 'tazas' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/></svg>Tazas</a></li>
   <li><a href="prueba.php?seccion=termos"<?= $seccion === 'termos' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="6" width="8" height="15" rx="2"/><path d="M9 3h6v3H9z"/></svg>Termos</a></li>
-  <li id="acc"><button type="button" aria-expanded="false" aria-controls="subAcc"<?= in_array($seccion, ['accesorios', 'llaveros', 'monederos', 'cosmetiqueras'], true) ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/></svg>Accesorios<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></button>
+  <li id="acc"><button type="button" aria-expanded="false" aria-controls="subAcc"<?= $seccion === 'accesorios' || !empty($sec['menu']) ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/></svg>Accesorios<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></button>
    <ul class="sub" id="subAcc">
-    <li><a href="prueba.php?seccion=llaveros">Llaveros</a></li>
-    <li><a href="prueba.php?seccion=monederos">Monederos</a></li>
-    <li><a href="prueba.php?seccion=cosmetiqueras">Cosmetiqueras</a></li>
+    <?php foreach (PRUEBA_SECCIONES as $s => $d): if (empty($d['menu'])) continue; ?>
+    <li><a href="prueba.php?seccion=<?= e($s) ?>"><?= e($d['nombre']) ?></a></li>
+    <?php endforeach; ?>
    </ul>
   </li>
  </ul>
@@ -138,6 +160,9 @@ $v = '?v=1';
  <section class="lista">
   <p class="migas"><a href="prueba.php">Inicio</a> › <?= e($tituloLista) ?></p>
   <h1><?= e($tituloLista) ?></h1>
+  <?php if ($sugerida !== null): ?>
+  <p class="quizas">Quizás buscabas <strong><?= e($sugerida) ?></strong>, así que te mostramos eso. <a href="prueba.php?q=<?= e(rawurlencode($q)) ?>&amp;q2=1">Buscar “<?= e($q) ?>” como lo escribiste</a></p>
+  <?php endif; ?>
   <p class="cuenta"><?= $total === 1 ? '1 producto' : $total . ' productos' ?></p>
   <?php if ($productos): ?>
   <div class="prods">
@@ -171,9 +196,13 @@ $v = '?v=1';
   </div>
   <?php if ($paginas > 1): ?>
   <nav class="pager" aria-label="Páginas">
-   <?php if ($pagina > 1): ?><a href="<?= e($base . '&pagina=' . ($pagina - 1)) ?>">← Anterior</a><?php endif; ?>
-   <span>Página <?= $pagina ?> de <?= $paginas ?></span>
-   <?php if ($pagina < $paginas): ?><a href="<?= e($base . '&pagina=' . ($pagina + 1)) ?>">Siguiente →</a><?php endif; ?>
+   <?php if ($pagina > 1): ?><a class="flecha-p" href="<?= e($base . '&pagina=' . ($pagina - 1)) ?>" aria-label="Página anterior">←</a><?php endif; ?>
+   <?php $antes = 0; for ($i = 1; $i <= $paginas; $i++):
+       if ($i !== 1 && $i !== $paginas && abs($i - $pagina) > 1) { if ($antes !== -1) { echo '<span class="puntitos">…</span>'; $antes = -1; } continue; }
+       $antes = $i; ?>
+     <?php if ($i === $pagina): ?><span class="actual" aria-current="page"><?= $i ?></span><?php else: ?><a href="<?= e($base . '&pagina=' . $i) ?>"><?= $i ?></a><?php endif; ?>
+   <?php endfor; ?>
+   <?php if ($pagina < $paginas): ?><a class="flecha-p" href="<?= e($base . '&pagina=' . ($pagina + 1)) ?>" aria-label="Página siguiente">→</a><?php endif; ?>
   </nav>
   <?php endif; ?>
   <?php else: ?>

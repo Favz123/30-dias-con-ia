@@ -1,6 +1,6 @@
 # Punto Bonito: catálogo en línea con pedidos por WhatsApp
 
-Catálogo de **Punto Bonito** (bolsos, monederos, cosmetiqueras, lapiceras, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles), hecho sobre la misma base que la tienda de En Busca de Closet: PHP + MySQL en Hostinger, con un panel privado (`/admin`) para subir los productos desde el celular.
+Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libros, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles), hecho sobre la misma base que la tienda de En Busca de Closet: PHP + MySQL en Hostinger, con un panel privado (`/admin`) para subir los productos desde el celular.
 
 - **Cada producto** tiene su foto y tres botones de WhatsApp con el mensaje ya escrito (nombre, código, precio y enlace del producto):
   - **Comprar** · “Quiero *comprar* este producto…”
@@ -49,7 +49,7 @@ En el panel, **📊 Inventario y ganancias** (`/admin/inventario.php`) muestra c
 
 En **Subir varios productos**, si el archivo se llama `Bolso tejido rosa - 350.jpg`, se llenan solos la categoría (por la palabra “bolso”), el color, el nombre y el precio. También sirve la clave al inicio: `BOL - Bolso tejido rosa - 350.jpg`. Para varias piezas iguales agrega `x3` o `3pz`: `Taza corazón - 120 x3.jpg`.
 
-Claves: BOL Bolsos · MON Monederos · COS Cosmetiqueras · LAP Lapiceras · TAZ Tazas · TER Termos · VAS Vasos · LLA Llaveros · PLU Plumas · ARE Aretes · ESP Espejos · MAN Mandiles.
+Claves: BOL Bolsos · MON Monederos · CAR Carteras · COS Cosmetiqueras · LIB Libros · TAZ Tazas · TER Termos · VAS Vasos · LLA Llaveros · PLU Plumas · ARE Aretes · ESP Espejos · MAN Mandiles. (LAP Lapiceras está oculta: ya no sale en la tienda; sus productos viejos se pueden cambiar de categoría desde el panel.)
 
 ## Probar en tu computadora
 

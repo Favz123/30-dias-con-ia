@@ -34,6 +34,9 @@ mb_internal_encoding('UTF-8');
  * el slug (lo que aparece en la dirección: /categoria/bolsos), el nombre, el ícono y el color.
  * No cambies la clave de una categoría que ya tiene productos: es parte de su código (BOL-0001).
  * Colores disponibles: magenta, azul, naranja, amarillo, verde, morado, vino.
+ * Para quitar una categoría que ya tuvo productos, no borres su línea: ponle 'oculta' => true.
+ * Así deja de verse en la tienda y en el panel para productos nuevos, pero sus productos viejos
+ * siguen abriendo en el panel (para cambiarlos de categoría o borrarlos). Y agrégala a SQL_VISIBLE.
  * La descripción aparece arriba de cada categoría y en Google (unos 120–155 caracteres).
  */
 const CATEGORIAS = [
@@ -43,7 +46,11 @@ const CATEGORIAS = [
               'descripcion' => 'Monederos y carteras pequeñas con cierre, prácticos y bonitos para llevar tus monedas, tarjetas y llaves.'],
     'COS' => ['slug' => 'cosmetiqueras', 'nombre' => 'Cosmetiqueras', 'singular' => 'Cosmetiquera', 'icono' => '💄', 'color' => 'naranja',
               'descripcion' => 'Cosmetiqueras y neceseres para tu maquillaje y artículos de viaje, en diseños coloridos y fáciles de limpiar.'],
-    'LAP' => ['slug' => 'lapiceras',     'nombre' => 'Lapiceras',     'singular' => 'Lapicera',     'icono' => '✏️', 'color' => 'verde',
+    'CAR' => ['slug' => 'carteras',      'nombre' => 'Carteras',      'singular' => 'Cartera',      'icono' => '👝', 'color' => 'verde',
+              'descripcion' => 'Carteras bonitas y prácticas para tus billetes, tarjetas y monedas, en colores y diseños para cada estilo.'],
+    'LIB' => ['slug' => 'libros',        'nombre' => 'Libros',        'singular' => 'Libro',        'icono' => '📚', 'color' => 'azul',
+              'descripcion' => 'Libros, libretas y lecturas bonitas para consentirte o regalar, con el estilo de Punto Bonito.'],
+    'LAP' => ['slug' => 'lapiceras',     'nombre' => 'Lapiceras',     'singular' => 'Lapicera',     'icono' => '✏️', 'color' => 'verde', 'oculta' => true,
               'descripcion' => 'Lapiceras y estuches escolares para guardar lápices, plumas y colores. Ideales para la escuela o la oficina.'],
     'TAZ' => ['slug' => 'tazas',         'nombre' => 'Tazas',         'singular' => 'Taza',         'icono' => '☕', 'color' => 'morado',
               'descripcion' => 'Tazas decorativas y personalizables para tu café o té, y para regalar en cumpleaños y fechas especiales.'],
@@ -140,7 +147,7 @@ function productos_repetidos(): array
 
 function categoria_por_slug(string $slug): ?string
 {
-    foreach (CATEGORIAS as $clave => $t) {
+    foreach (categorias_activas() as $clave => $t) {
         if ($t['slug'] === $slug) {
             return $clave;
         }
@@ -288,8 +295,14 @@ function limite_vendidas(): string
     return date('Y-m-d H:i:s', time() - (int) cfg('dias_vendido', 3) * 86400);
 }
 
-/** Condición SQL para productos visibles en el catálogo público. */
-const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite)";
+/** Condición SQL para productos visibles en el catálogo público (sin las categorías ocultas). */
+const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite) AND categoria NOT IN ('LAP')";
+
+/** Categorías que se muestran (sin las 'oculta'). $incluir conserva una oculta, p. ej. la del producto que se edita. */
+function categorias_activas(?string $incluir = null): array
+{
+    return array_filter(CATEGORIAS, fn ($c, $clave) => empty($c['oculta']) || $clave === $incluir, ARRAY_FILTER_USE_BOTH);
+}
 
 /* ---------- Utilidades de salida ---------- */
 function e(?string $texto): string
@@ -708,7 +721,7 @@ function jsonld_tienda(): array
             'caption' => 'Logo de Punto Bonito',
         ],
         'image' => [url('/assets/img/logo-512.png')],
-        'description' => 'Bolsos, monederos, cosmetiqueras, lapiceras, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles. Aparta o compra por WhatsApp.',
+        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles. Aparta o compra por WhatsApp.',
         'currenciesAccepted' => 'MXN',
         'areaServed' => 'MX',
         'hasOfferCatalog' => [
@@ -718,7 +731,7 @@ function jsonld_tienda(): array
                 '@type' => 'OfferCatalog',
                 'name' => $c['nombre'],
                 'url' => url('/categoria/' . $c['slug']),
-            ], CATEGORIAS)),
+            ], categorias_activas())),
         ],
     ];
     $redes = array_values(array_filter([cfg('instagram') ? 'https://www.instagram.com/' . cfg('instagram') . '/' : '', (string) cfg('facebook', '')]));
@@ -838,7 +851,7 @@ function buscar_productos(?string $categoria, string $q, string $color, int $pag
         // "bolso", "Bolsos" o "taza" también encuentran todo lo de esa categoría.
         $enCategorias = [];
         $qSimple = slug($q);
-        foreach (CATEGORIAS as $clave => $c) {
+        foreach (categorias_activas() as $clave => $c) {
             if (strlen($qSimple) >= 3 && (str_starts_with($c['slug'], $qSimple) || str_starts_with(slug($c['singular']), $qSimple))) {
                 $enCategorias[] = $clave;
             }
@@ -888,6 +901,9 @@ function producto_por_codigo(string $codigo): ?array
 
 function producto_visible(array $p): bool
 {
+    if (!empty(CATEGORIAS[$p['categoria']]['oculta'])) {
+        return false;
+    }
     return $p['estado'] !== 'vendido' || ($p['vendido_en'] !== null && $p['vendido_en'] >= limite_vendidas());
 }
 
@@ -1001,4 +1017,95 @@ function colores_sugeridos(): array
         db()->query("SELECT DISTINCT color FROM productos WHERE color <> '' ORDER BY color")->fetchAll(PDO::FETCH_COLUMN),
         ['Rosa', 'Fucsia', 'Rojo', 'Vino', 'Naranja', 'Amarillo', 'Verde', 'Menta', 'Azul', 'Azul marino', 'Turquesa', 'Morado', 'Lila', 'Negro', 'Blanco', 'Beige', 'Café', 'Dorado', 'Plateado', 'Multicolor', 'Floral', 'Estampado']
     )));
+}
+
+/* ---------- "¿Quizás buscabas…?" en el buscador ---------- */
+/**
+ * Errores comunes al escribir → palabra correcta. Se pueden agregar más aquí (todo en minúsculas, sin acentos).
+ */
+const CORRECCIONES_BUSQUEDA = [
+    'tasa' => 'taza', 'tasas' => 'tazas', 'tazza' => 'taza',
+    'stanly' => 'stanley', 'stanli' => 'stanley', 'stenley' => 'stanley', 'estanley' => 'stanley', 'standley' => 'stanley', 'stanlei' => 'stanley',
+    'dizney' => 'disney', 'disny' => 'disney', 'disnei' => 'disney', 'disnay' => 'disney', 'dysney' => 'disney',
+    'llabero' => 'llavero', 'llaberos' => 'llaveros', 'yavero' => 'llavero', 'yaveros' => 'llaveros', 'llavro' => 'llavero',
+    'bolza' => 'bolsa', 'bolzo' => 'bolso', 'volso' => 'bolso', 'volsa' => 'bolsa',
+    'cosmeticera' => 'cosmetiquera', 'cosmetikera' => 'cosmetiquera', 'cosmetiqera' => 'cosmetiquera',
+    'monedera' => 'monedero', 'kartera' => 'cartera',
+    'vazo' => 'vaso', 'vazos' => 'vasos', 'thermo' => 'termo', 'thermos' => 'termos',
+    'aretez' => 'aretes', 'espeho' => 'espejo',
+    'jello' => 'hello', 'kiti' => 'kitty', 'kity' => 'kitty', 'cinamoroll' => 'cinnamoroll', 'cinamorol' => 'cinnamoroll',
+];
+
+/** Distancia entre dos palabras (letras distintas), con soporte de acentos y ñ. */
+function distancia_palabras(string $a, string $b): int
+{
+    $a = preg_split('//u', $a, -1, PREG_SPLIT_NO_EMPTY);
+    $b = preg_split('//u', $b, -1, PREG_SPLIT_NO_EMPTY);
+    $prev = range(0, count($b));
+    foreach ($a as $i => $ca) {
+        $act = [$i + 1];
+        foreach ($b as $j => $cb) {
+            $act[] = min($prev[$j + 1] + 1, $act[$j] + 1, $prev[$j] + ($ca === $cb ? 0 : 1));
+        }
+        $prev = $act;
+    }
+    return end($prev);
+}
+
+/**
+ * Si la búsqueda parece tener un error de escritura, devuelve la búsqueda corregida; si no, null.
+ * - Primero revisa la lista CORRECCIONES_BUSQUEDA (siempre).
+ * - Si $sinResultados, compara cada palabra con las de las categorías y los nombres de los productos.
+ */
+function sugerir_busqueda(string $q, bool $sinResultados): ?string
+{
+    $palabras = preg_split('/\s+/u', mb_strtolower(trim($q)), -1, PREG_SPLIT_NO_EMPTY);
+    if (!$palabras) {
+        return null;
+    }
+    $vocabulario = null;
+    $cambio = false;
+    foreach ($palabras as $i => $w) {
+        $simple = str_replace('-', '', slug($w));
+        if (isset(CORRECCIONES_BUSQUEDA[$simple]) && CORRECCIONES_BUSQUEDA[$simple] !== $simple) {
+            $palabras[$i] = CORRECCIONES_BUSQUEDA[$simple];
+            $cambio = true;
+            continue;
+        }
+        if (!$sinResultados || mb_strlen($simple) < 4) {
+            continue;
+        }
+        if ($vocabulario === null) {
+            $vocabulario = [];
+            foreach (categorias_activas() as $c) {
+                $vocabulario[slug($c['slug'])] = true;
+                $vocabulario[slug($c['singular'])] = true;
+            }
+            $st = db()->prepare('SELECT nombre FROM productos WHERE ' . SQL_VISIBLE);
+            $st->execute([':limite' => limite_vendidas()]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $nombre) {
+                foreach (explode('-', slug((string) $nombre, 200)) as $v) {
+                    if (strlen($v) >= 4) {
+                        $vocabulario[$v] = true;
+                    }
+                }
+            }
+        }
+        if (isset($vocabulario[$simple])) {
+            continue;
+        }
+        $mejor = null;
+        $tope = mb_strlen($simple) <= 5 ? 1 : 2;
+        foreach (array_keys($vocabulario) as $v) {
+            $d = distancia_palabras($simple, (string) $v);
+            if ($d <= $tope && ($mejor === null || $d < $mejor[1])) {
+                $mejor = [(string) $v, $d];
+            }
+        }
+        if ($mejor) {
+            $palabras[$i] = $mejor[0];
+            $cambio = true;
+        }
+    }
+    return $cambio ? implode(' ', $palabras) : null;
 }

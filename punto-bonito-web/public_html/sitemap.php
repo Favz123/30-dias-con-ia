@@ -14,7 +14,7 @@ echo '<url><loc>', e(url('/')), '</loc><changefreq>daily</changefreq><priority>1
     '<image:image><image:loc>', e(url('/assets/img/logo-512.png')), '</image:loc></image:image></url>', "\n";
 // Sólo las categorías que ya tienen productos (las vacías no se indexan).
 $conteo = contar_por_categoria();
-foreach (CATEGORIAS as $clave => $t) {
+foreach (categorias_activas() as $clave => $t) {
     if ($conteo[$clave] === 0) {
         continue;
     }

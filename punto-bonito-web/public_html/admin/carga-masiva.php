@@ -27,7 +27,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <p class="hint">Llena sólo lo que se repite y toca “Aplicar”. No borra lo que ya escribiste en cada foto.</p>
     <fieldset class="sizes">
       <legend>Categoría</legend>
-      <?php foreach (CATEGORIAS as $clave => $t): ?>
+      <?php foreach (categorias_activas() as $clave => $t): ?>
         <label><input type="radio" name="todas_categoria" value="<?= e($clave) ?>"><span><b><?= e($t['icono']) ?></b><?= e($t['nombre']) ?></span></label>
       <?php endforeach; ?>
     </fieldset>
@@ -56,7 +56,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
       <img alt="" data-mini>
       <div class="lote-campos">
         <div class="lote-cats" role="radiogroup" aria-label="Categoría">
-          <?php foreach (CATEGORIAS as $clave => $t): ?><button type="button" data-categoria="<?= e($clave) ?>" title="<?= e($t['nombre']) ?>"><?= e($t['icono']) ?><small><?= e($t['nombre']) ?></small></button><?php endforeach; ?>
+          <?php foreach (categorias_activas() as $clave => $t): ?><button type="button" data-categoria="<?= e($clave) ?>" title="<?= e($t['nombre']) ?>"><?= e($t['icono']) ?><small><?= e($t['nombre']) ?></small></button><?php endforeach; ?>
         </div>
         <input data-campo="nombre" placeholder="Nombre del producto" maxlength="120" aria-label="Nombre">
         <div class="two">
@@ -74,7 +74,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 <?php
 // Palabras con las que se reconoce cada categoría en el nombre del archivo: "BOL", "bolso", "bolsos"…
 $palabras = [];
-foreach (CATEGORIAS as $clave => $t) {
+foreach (categorias_activas() as $clave => $t) {
     $palabras[$clave] = array_values(array_unique([slug($t['slug']), slug($t['singular'])]));
 }
 ?>

@@ -1376,9 +1376,9 @@ function mp_registrar_pago(string $pagoId): ?array
                 ->execute([':e' => $estado, ':cl' => $cliente, ':m' => $monto, ':pe' => $pedidoId, ':o' => $ordenId, ':a' => $ahora, ':id' => $antes['id']]);
         } else {
             $pdo->prepare('INSERT INTO pagos (pago_id, pedido_id, orden_id, codigo, piezas, monto, estado, cliente, creado_en, actualizado_en)
-                    VALUES (:id, :pe, :o, :c, :p, :m, :e, :cl, :a, :a)')
+                    VALUES (:id, :pe, :o, :c, :p, :m, :e, :cl, :a, :a2)')
                 ->execute([':id' => (string) $r['id'], ':pe' => $pedidoId, ':o' => $ordenId, ':c' => $codigoProd, ':p' => $piezas, ':m' => $monto,
-                    ':e' => $estado, ':cl' => $cliente, ':a' => $ahora]);
+                    ':e' => $estado, ':cl' => $cliente, ':a' => $ahora, ':a2' => $ahora]);
         }
         // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".
         $recienAprobado = $estado === 'approved' && (!$antes || $antes['estado'] !== 'approved');

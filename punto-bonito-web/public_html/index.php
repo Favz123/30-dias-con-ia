@@ -125,8 +125,8 @@ $tarjetas = [
     ['accesorios', 'Accesorios', 'boni-accesorios.webp', 'Ver colección'],
     ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
     ['tazas-y-termos', 'Tazas y termos', 'boni-tazas.webp', 'Ver colección'],
-    ['plumas', 'Plumas', 'plumas.svg', 'Ver colección'],
-    ['mandiles', 'Mandiles', 'mandiles.svg', 'Ver colección'],
+    ['plumas', 'Plumas', 'boni-plumas.webp', 'Ver colección'],
+    ['mandiles', 'Mandiles', 'boni-mandiles.webp', 'Ver colección'],
 ];
 
 require APP_DIR . '/vistas/tienda-encabezado.php';

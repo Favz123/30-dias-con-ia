@@ -121,10 +121,10 @@ if ($listado) {
 $wa = fn (string $m) => e(whatsapp_link($m));
 $ext = 'target="_blank" rel="noopener"';
 $tarjetas = [
-    ['bolsos', 'Bolsos', 'bolsos.webp', 'Ver colección'],
-    ['accesorios', 'Accesorios', 'accesorios.webp', 'Ver colección'],
-    ['libros', 'Libros', 'libros.webp', 'Ver selección'],
-    ['tazas-y-termos', 'Tazas y termos', 'tazas.webp', 'Ver colección'],
+    ['bolsos', 'Bolsos', 'boni-bolsos.webp', 'Ver colección'],
+    ['accesorios', 'Accesorios', 'boni-accesorios.webp', 'Ver colección'],
+    ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
+    ['tazas-y-termos', 'Tazas y termos', 'boni-tazas.webp', 'Ver colección'],
     ['plumas', 'Plumas', 'plumas.svg', 'Ver colección'],
     ['mandiles', 'Mandiles', 'mandiles.svg', 'Ver colección'],
 ];
@@ -143,6 +143,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
  <h1 class="sr-only">Punto Bonito: bolsos, libros, tazas, termos y accesorios</h1>
  <section class="carr" aria-label="Anuncios">
   <div class="pista" id="pista" tabindex="0">
+   <div class="slide s5"><img src="/assets/img/portada/envios-360.webp" srcset="/assets/img/portada/envios-360.webp 360w, /assets/img/portada/envios-640.webp 640w" sizes="(max-width:600px) 52vw, 260px" width="360" height="383" alt="Boni en su motoneta entregando un regalo por las calles de Campeche. Ya contamos con envíos a domicilio en Campeche por medio de Mandaditos"><div><h2>¡Envíos a domicilio!</h2><p>Ya te llevamos tu pedido en Campeche por medio de Mandaditos.</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 🛵 Quiero un envío a domicilio con Mandaditos.') ?>" <?= $ext ?>>Pedir envío</a></div></div>
    <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
    <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
    <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('tazas-y-termos')) ?>">Ver ideas</a></div>

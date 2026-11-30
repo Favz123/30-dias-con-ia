@@ -185,3 +185,4 @@ footer a{color:#ffd23f}
 .btn-pagar:focus-visible{outline:3px solid var(--morado);outline-offset:2px}
 .errores{background:#ffe3ea;border-radius:14px;padding:8px 14px;color:#8a1035;font-weight:700}.errores p{margin:4px 0}
 .trampa{position:absolute;left:-9999px}
+.aviso-prueba{background:#fff3c4;color:#3a0c20;text-align:center;font-weight:800;font-size:14px;padding:8px 12px}

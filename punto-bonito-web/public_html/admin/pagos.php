@@ -22,6 +22,9 @@ $titulo = 'Pagos en línea';
 $volver = '/admin/';
 require APP_DIR . '/vistas/admin-encabezado.php';
 ?>
+<?php if (mp_modo_prueba()): ?>
+  <p class="aviso-wa">🧪 Mercado Pago está en <b>modo prueba</b>: los pagos de aquí son de prueba (no es dinero real). Cambia a producción en <a href="/admin/ajustes.php">Ajustes</a>.</p>
+<?php endif; ?>
 <?php if (!mp_configurado()): ?>
   <p class="aviso-wa">Mercado Pago todavía no está conectado. Se conecta en <a href="/admin/ajustes.php">Ajustes de la tienda</a>.</p>
 <?php endif; ?>

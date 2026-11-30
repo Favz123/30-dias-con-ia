@@ -1208,7 +1208,24 @@ function guardar_ajuste(string $clave, string $valor): void
  */
 function mp_configurado(): bool
 {
-    return (string) cfg('mp_access_token', '') !== '';
+    if ((string) cfg('mp_access_token', '') === '') {
+        return false;
+    }
+    // En modo prueba el botón "Pagar en línea" solo lo ve la dueña con su sesión del panel abierta.
+    return !mp_modo_prueba() || mp_ve_admin();
+}
+
+/** ¿Está conectado Mercado Pago con credenciales de prueba? */
+function mp_modo_prueba(): bool
+{
+    return (string) cfg('mp_access_token', '') !== '' && ajuste('mp_modo') === 'prueba';
+}
+
+/** ¿Quien ve la página tiene abierta la sesión del panel? (sin crear sesión para las demás visitas) */
+function mp_ve_admin(): bool
+{
+    static $ve = null;   // se calcula una vez, antes de mandar la página (la sesión necesita encabezados)
+    return $ve ??= isset($_COOKIE['puntobonito_admin']) && usuario_actual() !== null;
 }
 
 /** Llama a la API de Mercado Pago. Devuelve [código HTTP, respuesta como arreglo]. */
@@ -1282,6 +1299,10 @@ function mp_crear_pago(array $p, int $piezas, ?array $pedido = null): ?string
         error_log('Mercado Pago: no se pudo crear el pago (' . $codigo . ') ' . json_encode($r));
         return null;
     }
+    // Con tokens TEST- Mercado Pago usa la página de pago de pruebas (sandbox).
+    if (str_starts_with((string) cfg('mp_access_token', ''), 'TEST-') && !empty($r['sandbox_init_point'])) {
+        return $r['sandbox_init_point'];
+    }
     return $r['init_point'] ?? null;
 }
 
@@ -1291,7 +1312,7 @@ function mp_crear_pago(array $p, int $piezas, ?array $pedido = null): ?string
  */
 function mp_registrar_pago(string $pagoId): ?array
 {
-    if (!preg_match('/^\d{1,30}$/', $pagoId) || !mp_configurado()) {
+    if (!preg_match('/^\d{1,30}$/', $pagoId) || (string) cfg('mp_access_token', '') === '') {
         return null;
     }
     [$codigo, $r] = mp_api('GET', '/v1/payments/' . $pagoId);

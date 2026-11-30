@@ -12,7 +12,7 @@ const PRUEBA_SECCIONES = [
     'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
     'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
     'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
-    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP', 'PLU', 'MAN']],
+    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP']],
     // Lo que aparece en el desplegable de Accesorios, en este orden:
     'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
     'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
@@ -20,8 +20,8 @@ const PRUEBA_SECCIONES = [
     'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
     'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
     'espejos'        => ['nombre' => 'Espejos',        'cats' => ['ESP'], 'menu' => true],
-    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU'], 'menu' => true],
-    'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN'], 'menu' => true],
+    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
+    'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN']],
     'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
 ];
 const PRUEBA_REDES = [
@@ -81,7 +81,7 @@ $ico = [
     'facebook'  => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/></svg>',
     'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
 ];
-$v = '?v=2';
+$v = '?v=3';
 ?><!DOCTYPE html>
 <html lang="es-MX">
 <head>
@@ -114,6 +114,8 @@ $v = '?v=2';
   <li><a href="prueba.php?seccion=libros"<?= $seccion === 'libros' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z"/></svg>Libros</a></li>
   <li><a href="prueba.php?seccion=tazas"<?= $seccion === 'tazas' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/></svg>Tazas</a></li>
   <li><a href="prueba.php?seccion=termos"<?= $seccion === 'termos' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="6" width="8" height="15" rx="2"/><path d="M9 3h6v3H9z"/></svg>Termos</a></li>
+  <li><a href="prueba.php?seccion=plumas"<?= $seccion === 'plumas' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="m14 6 2-2 2 2-2 2"/></svg>Plumas</a></li>
+  <li><a href="prueba.php?seccion=mandiles"<?= $seccion === 'mandiles' ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3c0 2 1.5 3 4 3s4-1 4-3"/><path d="M6 8h12l-1 13H7z"/><path d="M9 13h6"/></svg>Mandiles</a></li>
   <li id="acc"><button type="button" aria-expanded="false" aria-controls="subAcc"<?= $seccion === 'accesorios' || !empty($sec['menu']) ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/></svg>Accesorios<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg></button>
    <ul class="sub" id="subAcc">
     <?php foreach (PRUEBA_SECCIONES as $s => $d): if (empty($d['menu'])) continue; ?>

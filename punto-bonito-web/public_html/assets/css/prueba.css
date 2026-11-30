@@ -137,3 +137,11 @@ footer a{color:#ffd23f}
 .quizas a{color:var(--morado);font-weight:800}
 
 .prod .foto{display:block}
+.ubica-top{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--morado2);color:#fff;text-decoration:none;font-size:14px;font-weight:700;padding:8px 12px;flex-wrap:wrap;text-align:center}
+.ubica-top svg{width:18px;height:18px;color:#ffd23f;flex:none}
+.ubica-top b{color:#ffd23f;text-decoration:underline;white-space:nowrap}
+.ubica-top:hover b,.ubica-top:focus-visible b{color:#fff}
+.pie-ubica{max-width:640px;margin:0 auto 18px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.pie-ubica p{margin:0;font-size:15px;line-height:1.5}.pie-ubica p span{opacity:.85}
+.b-ubi{background:#3a9a3f!important;color:#fff!important}.b-ubi svg{width:20px;height:20px}
+@media(max-width:600px){.ubica-top .ref{display:none}}

@@ -4,234 +4,197 @@ declare(strict_types=1);
 require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstrap.php' : __DIR__ . '/app/bootstrap.php';
 
 /*
- * Dos modos:
- *  - Portada: mosaico de categorías y una sección por categoría con lo más nuevo.
- *  - Listado: /categoria/bolsos, búsqueda o filtro de color, con orden y paginación.
+ * Tres modos:
+ *  - Portada: imagen fija de bienvenida, carrusel de anuncios y tarjetas de secciones.
+ *  - Sección: /categoria/bolsos (una categoría) o /seccion/accesorios (varias juntas).
+ *  - Búsqueda: /?q=taza, con "Quizás buscabas…" si la palabra viene mal escrita.
  */
-$slug      = (string) ($_GET['categoria'] ?? '');
-$categoria = $slug !== '' ? categoria_por_slug($slug) : null;
-if ($slug !== '' && !$categoria) {
-    http_response_code(404);
-}
 $q      = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 60));
-$color  = trim(mb_substr((string) ($_GET['color'] ?? ''), 0, 60));
-$orden  = (string) ($_GET['orden'] ?? 'nuevos');
-$orden  = isset(ORDENES[$orden]) ? $orden : 'nuevos';
 $pagina = max(1, (int) ($_GET['pagina'] ?? 1));
 $porPagina = (int) cfg('por_pagina', 24);
-$listado = $categoria || $q !== '' || $color !== '' || $orden !== 'nuevos';
 
-$conteo = contar_por_categoria();
-$totalVisibles = array_sum($conteo);
-$colores = colores_visibles($categoria);
-
-if ($listado) {
-    [$productos, $total] = buscar_productos($categoria, $q, $color, $pagina, $porPagina, $orden);
-    $paginas = max(1, (int) ceil($total / $porPagina));
-} else {
-    $porCategoria = [];
-    foreach (array_keys(CATEGORIAS) as $c) {
-        if ($conteo[$c] > 0) {
-            [$porCategoria[$c]] = buscar_productos($c, '', '', 1, 4);
-        }
+// ¿Qué sección se pidió?
+$seccionActual = '';
+$noExiste = false;
+if (isset($_GET['seccion'])) {
+    $s = (string) $_GET['seccion'];
+    if (isset(SECCIONES[$s]) && count(SECCIONES[$s]['cats']) > 1) {
+        $seccionActual = $s;
+    } elseif (isset(SECCIONES[$s])) {
+        header('Location: ' . seccion_url($s), true, 301);   // las de una categoría viven en /categoria/
+        exit;
+    } else {
+        $noExiste = true;
+    }
+} elseif (isset($_GET['categoria'])) {
+    $clave = categoria_por_slug((string) $_GET['categoria']);
+    if ($clave) {
+        $seccionActual = seccion_de_categoria($clave);
+        $categoriaSola = $clave;
+    } else {
+        $noExiste = true;
     }
 }
+if ($noExiste) {
+    http_response_code(404);
+}
+
+$sec = $seccionActual !== '' ? SECCIONES[$seccionActual] : null;
+$cats = isset($categoriaSola) ? [$categoriaSola] : ($sec['cats'] ?? []);
+$listado = $sec !== null || $q !== '' || $noExiste;
+$productos = [];
+$total = 0;
+$sugerida = null;
+
+if ($q !== '') {
+    $seccionActual = '';
+    $q2 = (string) ($_GET['q2'] ?? '') === '1';   // "buscar exactamente lo que escribí"
+    [$productos, $total] = buscar_productos(null, $q, '', $pagina, $porPagina);
+    if (!$q2) {
+        $sugerida = sugerir_busqueda($q, $total === 0);
+        if ($sugerida !== null && slug($sugerida) !== slug($q)) {
+            [$prodSug, $totalSug] = buscar_productos(null, $sugerida, '', $pagina, $porPagina);
+            if ($totalSug > 0 || $total === 0) {
+                [$productos, $total] = [$prodSug, $totalSug];
+            } else {
+                $sugerida = null;
+            }
+        } else {
+            $sugerida = null;
+        }
+    }
+    $tituloLista = 'Resultados para “' . ($sugerida ?? $q) . '”';
+    $base = '/?' . http_build_query(['q' => $sugerida ?? $q, 'q2' => 1]) . '&';
+} elseif ($sec) {
+    $tituloLista = $sec['nombre'];
+    if (count($cats) === 1) {
+        [$productos, $total] = buscar_productos($cats[0], '', '', $pagina, $porPagina);
+    } else {
+        // Varias categorías juntas (Accesorios, Tazas y termos): sin paginar, hasta 60 de cada una.
+        foreach ($cats as $c) {
+            [$lista, $n] = buscar_productos($c, '', '', 1, 60);
+            $productos = array_merge($productos, $lista);
+            $total += min($n, 60);
+        }
+        $pagina = 1;
+    }
+    $base = seccion_url($seccionActual) . '?';
+} elseif ($noExiste) {
+    $tituloLista = 'No encontramos esta sección';
+    $base = '/?';
+}
+$paginas = max(1, (int) ceil($total / $porPagina));
 
 /* ---------- SEO ---------- */
-if ($categoria) {
-    $cat = CATEGORIAS[$categoria];
-    $titulo = $cat['nombre'] . en_ciudad() . ' · pide por WhatsApp | Punto Bonito';
-    $descripcion = $cat['descripcion'];
-    $canonical = '/categoria/' . $cat['slug'] . ($pagina > 1 ? '?pagina=' . $pagina : '');
+if ($sec) {
+    $descripcion = count($cats) === 1
+        ? CATEGORIAS[$cats[0]]['descripcion']
+        : $sec['nombre'] . ' de Punto Bonito' . en_ciudad() . ': ' . implode(', ', array_map(fn ($c) => mb_strtolower(CATEGORIAS[$c]['nombre']), $cats)) . '. Aparta o compra por WhatsApp.';
+    $titulo = $sec['nombre'] . en_ciudad() . ' · pide por WhatsApp | Punto Bonito';
+    $canonical = seccion_url($seccionActual) . ($pagina > 1 ? '?pagina=' . $pagina : '');
 } else {
-    $titulo = 'Punto Bonito | Bolsos, monederos, tazas, termos y aretes' . en_ciudad();
-    $descripcion = 'Tienda de bolsos, monederos, cosmetiqueras, tazas, termos, vasos, llaveros, aretes, espejos y mandiles' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
+    $titulo = $listado ? $tituloLista . ' | Punto Bonito' : 'Punto Bonito | Bolsos, libros, tazas, termos y accesorios' . en_ciudad();
+    $descripcion = 'Tienda de bolsos, libros, tazas, termos, plumas, mandiles, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
     $canonical = '/';
 }
-// Las búsquedas y los órdenes no se indexan para no duplicar contenido.
-// Una categoría todavía vacía tampoco: Google la tomaría como página sin contenido.
-$noindex = $q !== '' || $color !== '' || $orden !== 'nuevos' || ($slug !== '' && !$categoria)
-    || ($categoria && $conteo[$categoria] === 0);
+// Las búsquedas no se indexan; una sección todavía vacía tampoco (Google la tomaría como página sin contenido).
+$noindex = $q !== '' || $noExiste || ($sec && $total === 0);
 if ($listado) {
     $jsonld = [jsonld_tienda()];
-    if ($categoria) {
+    if ($sec) {
         $jsonld[] = [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
             'itemListElement' => [
                 ['@type' => 'ListItem', 'position' => 1, 'name' => 'Inicio', 'item' => url('/')],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => CATEGORIAS[$categoria]['nombre'], 'item' => url('/categoria/' . CATEGORIAS[$categoria]['slug'])],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $sec['nombre'], 'item' => url(seccion_url($seccionActual))],
             ],
         ];
     }
     if ($productos) {
-        $jsonld[] = jsonld_lista($productos, $categoria ? CATEGORIAS[$categoria]['nombre'] : 'Resultados de búsqueda');
+        $jsonld[] = jsonld_lista($productos, $sec['nombre'] ?? 'Resultados de búsqueda');
     }
 } else {
-    $jsonld = [jsonld_sitio(), jsonld_tienda(), jsonld_preguntas()];
+    $jsonld = [jsonld_sitio(), jsonld_tienda()];
 }
 
-/** Arma la URL del listado conservando los filtros. */
-function enlace_listado(?string $categoria, string $q, string $color, string $orden = 'nuevos', int $pagina = 1): string
-{
-    $base = $categoria ? '/categoria/' . CATEGORIAS[$categoria]['slug'] : '/';
-    $params = array_filter([
-        'q' => $q,
-        'color' => $color,
-        'orden' => $orden !== 'nuevos' ? $orden : null,
-        'pagina' => $pagina > 1 ? $pagina : null,
-    ], fn ($v) => $v !== '' && $v !== null);
-    return $base . ($params ? '?' . http_build_query($params) : '') . '#catalogo';
-}
+$wa = fn (string $m) => e(whatsapp_link($m));
+$ext = 'target="_blank" rel="noopener"';
+$tarjetas = [
+    ['bolsos', 'Bolsos', 'bolsos.webp', 'Ver colección'],
+    ['accesorios', 'Accesorios', 'accesorios.webp', 'Ver colección'],
+    ['libros', 'Libros', 'libros.webp', 'Ver selección'],
+    ['tazas-y-termos', 'Tazas y termos', 'tazas.webp', 'Ver colección'],
+    ['plumas', 'Plumas', 'plumas.svg', 'Ver colección'],
+    ['mandiles', 'Mandiles', 'mandiles.svg', 'Ver colección'],
+];
 
-require APP_DIR . '/vistas/encabezado.php';
+require APP_DIR . '/vistas/tienda-encabezado.php';
 ?>
 
 <?php if (!$listado): ?>
-  <section class="hero" style="padding:0" aria-labelledby="titulo">
-    <div class="wrap hero-grid">
-      <div>
-        <span class="eyebrow">💖 Cosas bonitas para todos los días</span>
-        <h1 id="titulo">Punto Bonito <span class="script">detalles que enamoran</span></h1>
-        <p class="lead">Bolsos, monederos, tazas, termos, aretes y mucho más. Elige tu favorito y apártalo o cómpralo por WhatsApp con un solo toque.</p>
-        <div class="hero-actions">
-          <a class="btn btn-dark" href="#categorias">Ver categorías</a>
-          <a class="btn btn-light" href="#como-comprar">¿Cómo comprar?</a>
-        </div>
-      </div>
-      <div class="hero-mandala">
-        <img src="/assets/img/logo.webp" width="512" height="512" alt="Logo de Punto Bonito: mandala de colores con un bolso al centro" fetchpriority="high">
-        <span class="burbuja b1" aria-hidden="true">👜</span>
-        <span class="burbuja b2" aria-hidden="true">☕</span>
-        <span class="burbuja b3" aria-hidden="true">💎</span>
-        <span class="burbuja b4" aria-hidden="true">👛</span>
-      </div>
-    </div>
-  </section>
-
-  <div class="ticker" aria-hidden="true">
-    <div class="ticker-track">
-      <?php for ($i = 0; $i < 2; $i++): ?>
-      <span>Bolsos</span><span>Monederos</span><span>Tazas y termos</span><span>Aretes</span><span>Aparta por WhatsApp</span><span>Regalos bonitos</span><span>Novedades cada semana</span>
-      <?php endfor; ?>
-    </div>
-  </div>
-
-  <section id="categorias" aria-labelledby="cats-title" style="padding-bottom:0">
-    <div class="wrap">
-      <header class="section-head">
-        <h2 id="cats-title">Categorías</h2>
-        <span class="script">¿qué se te antoja hoy?</span>
-      </header>
-      <ul class="cat-grid">
-        <?php foreach (categorias_activas() as $clave => $c): ?>
-          <li><a class="cat-tile c-<?= e($c['color']) ?><?= $conteo[$clave] === 0 ? ' vacia' : '' ?>" href="/categoria/<?= e($c['slug']) ?>#catalogo">
-            <span class="ico-cat" aria-hidden="true"><?= e($c['icono']) ?></span>
-            <strong><?= e($c['nombre']) ?></strong>
-            <small><?= $conteo[$clave] === 0 ? 'Muy pronto' : ($conteo[$clave] === 1 ? '1 producto' : $conteo[$clave] . ' productos') ?></small>
-          </a></li>
-        <?php endforeach; ?>
-      </ul>
-    </div>
-  </section>
+<div class="hero">
+ <picture>
+  <source media="(max-width:600px)" srcset="/assets/img/portada/hero-1080x400.webp" width="1080" height="400">
+  <img src="/assets/img/portada/hero-1920x480.webp" width="1920" height="480" alt="Boni te da la bienvenida a Punto Bonito" fetchpriority="high">
+ </picture>
+</div>
 <?php endif; ?>
 
-  <section id="catalogo" aria-labelledby="cat-title"<?= $listado ? '' : ' style="padding-top:0"' ?>>
-    <div class="wrap">
-      <?php if ($listado): ?>
-        <nav class="crumbs" aria-label="Ruta"><a href="/">Inicio</a> › <?= $categoria ? e(CATEGORIAS[$categoria]['nombre']) : 'Búsqueda' ?></nav>
-      <?php endif; ?>
-      <header class="section-head">
-        <?php if ($categoria): ?>
-          <h1 id="cat-title" style="font-size:clamp(2.4rem,6vw,4.2rem);font-weight:900"><?= e(CATEGORIAS[$categoria]['icono'] . ' ' . CATEGORIAS[$categoria]['nombre']) ?></h1>
-          <span class="script">encuentra tu favorito</span>
-          <p><?= e(CATEGORIAS[$categoria]['descripcion']) ?></p>
-        <?php elseif ($listado): ?>
-          <h1 id="cat-title" style="font-size:clamp(2.4rem,6vw,4.2rem);font-weight:900">Catálogo</h1>
-          <span class="script">resultados</span>
-        <?php else: ?>
-          <h2 id="cat-title">Catálogo</h2>
-          <span class="script">lo más nuevo</span>
-          <p>Toca <strong>“Comprar”</strong>, <strong>“Apartar”</strong> o <strong>“Más info”</strong> y te llevamos a WhatsApp con el mensaje listo.</p>
-        <?php endif; ?>
-      </header>
+<main class="wrap">
+<?php if (!$listado): ?>
+ <h1 class="sr-only">Punto Bonito: bolsos, libros, tazas, termos y accesorios</h1>
+ <section class="carr" aria-label="Anuncios">
+  <div class="pista" id="pista" tabindex="0">
+   <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
+   <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
+   <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('tazas-y-termos')) ?>">Ver ideas</a></div>
+   <div class="slide s4"><div><h2>Novedades cada semana</h2><p>Síguenos para enterarte primero de lo que llega.</p></div><a class="btn" href="/enlaces.html">Ver redes</a></div>
+  </div>
+  <button class="nav-c prev" id="prev" aria-label="Anuncio anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 6-6 6 6 6"/></svg></button>
+  <button class="nav-c next" id="next" aria-label="Siguiente anuncio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m9 6 6 6-6 6"/></svg></button>
+  <div class="puntos" id="puntos"></div>
+ </section>
 
-      <nav class="filters" aria-label="Filtrar por categoría">
-        <a class="filter" href="/#catalogo"<?= !$categoria ? ' aria-current="page"' : '' ?>>Todo <span class="count"><?= $totalVisibles ?></span></a>
-        <?php foreach (categorias_activas() as $clave => $c): ?>
-          <?php if ($conteo[$clave] === 0 && $categoria !== $clave) continue; ?>
-          <a class="filter" href="/categoria/<?= e($c['slug']) ?>#catalogo"<?= $categoria === $clave ? ' aria-current="page"' : '' ?>><span class="fi" aria-hidden="true"><?= e($c['icono']) ?></span><?= e($c['nombre']) ?> <span class="count"><?= $conteo[$clave] ?></span></a>
-        <?php endforeach; ?>
-      </nav>
+ <section class="secc">
+  <h2>Descubre nuestras secciones</h2>
+  <div class="tarjetas">
+   <?php foreach ($tarjetas as $i => [$s, $nombre, $img, $boton]): ?>
+   <a class="tj t<?= $i + 1 ?>" href="<?= e(seccion_url($s)) ?>"><img src="/assets/img/portada/<?= $img ?>" alt="" loading="lazy"><div><b><?= e($nombre) ?></b><span><?= $boton ?></span></div></a>
+   <?php endforeach; ?>
+  </div>
+ </section>
+<?php else: ?>
+ <section class="lista">
+  <p class="migas"><a href="/">Inicio</a> › <?= e($tituloLista) ?></p>
+  <h1><?= e($tituloLista) ?></h1>
+  <?php if ($sugerida !== null): ?>
+  <p class="quizas">Quizás buscabas <strong><?= e($sugerida) ?></strong>, así que te mostramos eso. <a href="/?<?= e(http_build_query(['q' => $q, 'q2' => 1])) ?>">Buscar “<?= e($q) ?>” como lo escribiste</a></p>
+  <?php endif; ?>
+  <?php if (!$noExiste): ?><p class="cuenta"><?= $total === 1 ? '1 producto' : $total . ' productos' ?></p><?php endif; ?>
+  <?php if ($productos): ?>
+  <div class="prods">
+   <?php $nivelTitulo = 2; foreach ($productos as $p) { require APP_DIR . '/vistas/tienda-tarjeta.php'; } ?>
+  </div>
+  <?php if ($paginas > 1): ?>
+  <nav class="pager" aria-label="Páginas">
+   <?php if ($pagina > 1): ?><a class="flecha-p" rel="prev" href="<?= e($base . 'pagina=' . ($pagina - 1)) ?>" aria-label="Página anterior">←</a><?php endif; ?>
+   <?php $antes = 0; for ($i = 1; $i <= $paginas; $i++):
+       if ($i !== 1 && $i !== $paginas && abs($i - $pagina) > 1) { if ($antes !== -1) { echo '<span class="puntitos">…</span>'; $antes = -1; } continue; }
+       $antes = $i; ?>
+     <?php if ($i === $pagina): ?><span class="actual" aria-current="page"><?= $i ?></span><?php else: ?><a href="<?= e($base . 'pagina=' . $i) ?>"><?= $i ?></a><?php endif; ?>
+   <?php endfor; ?>
+   <?php if ($pagina < $paginas): ?><a class="flecha-p" rel="next" href="<?= e($base . 'pagina=' . ($pagina + 1)) ?>" aria-label="Página siguiente">→</a><?php endif; ?>
+  </nav>
+  <?php endif; ?>
+  <?php elseif ($q !== ''): ?>
+  <div class="vacio"><strong>No encontramos “<?= e($q) ?>”</strong><p>Prueba con otra palabra o pregúntanos por WhatsApp y te mandamos fotos.</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 👋 Busco: ' . $q) ?>" <?= $ext ?>>Preguntar por WhatsApp</a></div>
+  <?php elseif ($noExiste): ?>
+  <div class="vacio"><strong>Esta sección no existe</strong><p>Puede que el enlace esté mal escrito. Elige una sección del menú.</p><a class="btn" href="/">Ir al inicio</a></div>
+  <?php else: ?>
+  <div class="vacio"><strong>Muy pronto</strong><p>Estamos preparando las fotos de esta sección. ¡Escríbenos y pregunta qué hay!</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 👋 ¿Qué tienen en ' . mb_strtolower($tituloLista) . '?') ?>" <?= $ext ?>>Preguntar por WhatsApp</a></div>
+  <?php endif; ?>
+ </section>
+<?php endif; ?>
 
-      <form class="search" role="search" action="<?= $categoria ? '/categoria/' . e(CATEGORIAS[$categoria]['slug']) : '/' ?>#catalogo" method="get">
-        <label class="sr-only" for="q">Buscar producto</label>
-        <input id="q" type="search" name="q" value="<?= e($q) ?>" placeholder="Buscar: bolso, taza, rosa…">
-        <?php if ($colores): ?>
-          <label class="sr-only" for="color">Color</label>
-          <select id="color" name="color" data-autosubmit>
-            <option value="">Todos los colores</option>
-            <?php foreach ($colores as $col): ?>
-              <option value="<?= e($col) ?>"<?= $col === $color ? ' selected' : '' ?>><?= e($col) ?></option>
-            <?php endforeach; ?>
-          </select>
-        <?php endif; ?>
-        <label class="sr-only" for="orden">Ordenar</label>
-        <select id="orden" name="orden" data-autosubmit>
-          <?php foreach (ORDENES as $clave => $nombre): ?>
-            <option value="<?= e($clave) ?>"<?= $clave === $orden ? ' selected' : '' ?>><?= e($nombre) ?></option>
-          <?php endforeach; ?>
-        </select>
-        <button class="btn btn-dark" type="submit">Buscar</button>
-      </form>
-
-      <?php if ($listado): ?>
-        <p class="results-info">
-          <?= $total === 1 ? '1 producto' : $total . ' productos' ?>
-          <?php if ($q !== '' || $color !== '' || $orden !== 'nuevos'): ?> · <a href="<?= e(enlace_listado($categoria, '', '')) ?>">Quitar filtros</a><?php endif; ?>
-        </p>
-        <?php if ($productos): ?>
-          <div class="grid">
-            <?php $nivelTitulo = 2; foreach ($productos as $p) { require APP_DIR . '/vistas/tarjeta.php'; } ?>
-          </div>
-          <?php if ($paginas > 1): ?>
-            <nav class="pager" aria-label="Páginas">
-              <?php if ($pagina > 1): ?><a class="btn btn-light" rel="prev" href="<?= e(enlace_listado($categoria, $q, $color, $orden, $pagina - 1)) ?>">← Anterior</a><?php endif; ?>
-              <span>Página <?= $pagina ?> de <?= $paginas ?></span>
-              <?php if ($pagina < $paginas): ?><a class="btn btn-dark" rel="next" href="<?= e(enlace_listado($categoria, $q, $color, $orden, $pagina + 1)) ?>">Siguiente →</a><?php endif; ?>
-            </nav>
-          <?php endif; ?>
-        <?php else: ?>
-          <div class="empty"><strong><?= $categoria && $q === '' && $color === '' ? 'Muy pronto' : 'No encontramos productos' ?></strong>
-            <?= $categoria && $q === '' && $color === '' ? 'Estamos preparando las fotos de esta categoría. ¡Escríbenos por WhatsApp y pregunta qué hay!' : 'Prueba con otra palabra o revisa las demás categorías.' ?></div>
-        <?php endif; ?>
-
-      <?php elseif (!$porCategoria): ?>
-        <div class="empty"><strong>Muy pronto</strong>Estamos subiendo las fotos de nuestros productos. ¡Escríbenos por WhatsApp para ver lo que hay!</div>
-      <?php else: ?>
-        <?php foreach ($porCategoria as $clave => $lista): $c = CATEGORIAS[$clave]; ?>
-          <div class="size-block c-<?= e($c['color']) ?>" id="cat-<?= e($c['slug']) ?>">
-            <div class="size-title">
-              <span class="size-badge" aria-hidden="true"><?= e($c['icono']) ?></span>
-              <h3><a href="/categoria/<?= e($c['slug']) ?>#catalogo" style="text-decoration:none"><?= e($c['nombre']) ?></a>
-                <small><?= $conteo[$clave] === 1 ? '1 producto' : $conteo[$clave] . ' productos' ?></small></h3>
-            </div>
-            <div class="grid">
-              <?php $nivelTitulo = 4; foreach ($lista as $p) { require APP_DIR . '/vistas/tarjeta.php'; } ?>
-            </div>
-            <?php if ($conteo[$clave] > count($lista)): ?>
-              <div class="size-more"><a class="btn btn-dark" href="/categoria/<?= e($c['slug']) ?>#catalogo">Ver los <?= $conteo[$clave] ?> <?= e(mb_strtolower($c['nombre'])) ?> →</a></div>
-            <?php endif; ?>
-          </div>
-        <?php endforeach; ?>
-      <?php endif; ?>
-
-      <p class="catalog-note">¿Buscas algo en especial? <a href="<?= e(whatsapp_link('¡Hola, Punto Bonito! 👋 Busco algo en especial:')) ?>" target="_blank" rel="noopener"><strong>Pregúntanos por WhatsApp</strong></a> y te mandamos fotos.</p>
-    </div>
-  </section>
-
-<?php
-if (!$listado) {
-    require APP_DIR . '/vistas/info.php';
-}
-require APP_DIR . '/vistas/pie.php';
+<?php require APP_DIR . '/vistas/tienda-pie.php';

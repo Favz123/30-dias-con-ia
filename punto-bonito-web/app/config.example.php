@@ -8,8 +8,12 @@ return [
     // Dirección pública del sitio, sin diagonal al final.
     'sitio_url' => 'https://puntobonito.store',
 
-    // WhatsApp de la tienda: 52 + 10 dígitos, sin espacios ni signos.
-    'whatsapp' => '529811050953',
+    // El WhatsApp de la tienda ya NO se pone aquí: está en app/bootstrap.php (WHATSAPP_TIENDA)
+    // y se puede cambiar desde el panel, en /admin/ajustes.php.
+
+    // Mercado Pago (opcional): el Access Token se guarda desde el panel, en /admin/ajustes.php.
+    // Si prefieres ponerlo aquí, va entre comillas: 'APP_USR-...'. Nunca lo compartas ni lo subas a GitHub.
+    'mp_access_token' => '',
 
     // Redes sociales (opcional; déjalas vacías si no hay).
     'instagram' => '',   // sólo el usuario, sin @. Ej: 'puntobonito'

@@ -1,4 +1,4 @@
-/* Página de prueba del nuevo diseño: menú Accesorios y carrusel de anuncios. */
+/* Tienda: menú Accesorios, carrusel de anuncios, compartir y "¿Cuántas piezas?". */
 {
 const acc=document.getElementById('acc'),btn=acc.querySelector('button');
 const setAcc=v=>{acc.classList.toggle('abierto',v);btn.setAttribute('aria-expanded',v)};
@@ -23,5 +23,29 @@ const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;let timer;
 const reiniciar=()=>{clearInterval(timer);if(!quieto)timer=setInterval(()=>ir(idx+1),5000)};
 const carr=pista.parentElement;carr.addEventListener('mouseenter',()=>clearInterval(timer));carr.addEventListener('mouseleave',reiniciar);
 reiniciar();
+}
+}
+
+// Botón "Compartir": usa el menú de compartir del celular o copia el enlace.
+document.querySelectorAll('[data-compartir]').forEach(btn=>{
+ btn.addEventListener('click',()=>{
+  const url=btn.dataset.url,titulo=btn.dataset.titulo;
+  if(navigator.share){navigator.share({title:titulo+' · Punto Bonito',url}).catch(()=>{});return}
+  if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>{const antes=btn.textContent;btn.textContent='✅ ¡Enlace copiado!';setTimeout(()=>{btn.textContent=antes},2200)})}
+ });
+});
+
+// Ficha del producto: "¿Cuántas piezas?" cambia el mensaje de WhatsApp y el pago en línea.
+{
+const sel=document.querySelector('[data-piezas]');
+if(sel){
+ const marca=encodeURIComponent('{piezas}');
+ const actualizar=()=>{
+  const n=parseInt(sel.value,10)||1;
+  const texto=encodeURIComponent(n>1?' '+n+' piezas* de':'*');
+  document.querySelectorAll('[data-plantilla]').forEach(a=>{a.href=a.dataset.plantilla.split(marca).join(texto)});
+  document.querySelectorAll('[data-pagar]').forEach(a=>{const u=new URL(a.href,location.href);u.searchParams.set('n',n);a.href=u.pathname+u.search});
+ };
+ sel.addEventListener('change',actualizar);actualizar();
 }
 }

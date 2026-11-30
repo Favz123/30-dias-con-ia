@@ -16,7 +16,9 @@ Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libro
 
 | Quiero cambiar… | Dónde |
 | --- | --- |
-| El número de WhatsApp (hoy 981 105 0953) | `app/config.php` → `whatsapp` (52 + 10 dígitos) |
+| El número de WhatsApp (hoy 981 361 9343) | Panel → **⚙️ Ajustes** (o `WHATSAPP_TIENDA` en `app/bootstrap.php`) |
+| Pago en línea con Mercado Pago | Panel → **⚙️ Ajustes**: pega ahí tu Access Token (nunca por chat ni correo). Los pagos se ven en **💳 Pagos en línea** |
+| Menú, secciones, dirección y redes | `app/bootstrap.php` → `SECCIONES`, `TIENDA_DIRECCION`, `TIENDA_REDES` |
 | Instagram, Facebook, ciudad o dirección | `app/config.php` → `instagram`, `facebook`, `ciudad`, `estado`, `direccion` |
 | La descripción de cada categoría (sale en la página y en Google) | `app/bootstrap.php` → `descripcion` dentro de `CATEGORIAS` |
 | Agregar, quitar o renombrar categorías, su ícono o color | `app/bootstrap.php` → `const CATEGORIAS` (instrucciones ahí mismo) |
@@ -71,7 +73,7 @@ Abre http://localhost:8000 (tienda) y http://localhost:8000/admin (panel). Los p
 2. **PHP.** PHP 8.2 o superior con `gd` y `pdo_mysql`.
 3. **Base de datos.** Crea una base MySQL y un usuario nuevos (no uses la de En Busca de Closet).
 4. **Publicación automática.** Ver la sección siguiente; sube `app/` y `public_html/` solos.
-5. **`config.php`.** En el Administrador de archivos, dentro de `domains/puntobonito.store/app/`, copia `config.example.php` como `config.php` y llena `db` (driver `mysql`) y una `clave_instalacion` difícil. El WhatsApp y el dominio ya vienen puestos.
+5. **`config.php`.** En el Administrador de archivos, dentro de `domains/puntobonito.store/app/`, copia `config.example.php` como `config.php` y llena `db` (driver `mysql`) y una `clave_instalacion` difícil. El WhatsApp y el dominio ya vienen puestos (el WhatsApp se cambia en Panel → Ajustes).
 6. **Cuenta de la dueña.** Abre `https://puntobonito.store/admin` y crea el usuario con la clave de instalación.
 7. **Google.** En [Search Console](https://search.google.com/search-console) agrega la propiedad `puntobonito.store` (por DNS, o con la etiqueta: pon su código en `google_verificacion`) y envía `https://puntobonito.store/sitemap.xml`. Conviene también crear el **Perfil de Negocio de Google** con el mismo nombre, teléfono y la dirección del sitio.
 
@@ -85,3 +87,10 @@ El flujo `.github/workflows/publicar-punto-bonito.yml` funciona igual que el de 
 
 ---
 Diseño y desarrollo: [Favzstudio.com](https://favzstudio.com)
+
+## Pago en línea (Mercado Pago Checkout Pro)
+
+1. En Mercado Pago → **Tus integraciones** → crea una aplicación (Checkout Pro) y copia el **Access Token de producción** (empieza con `APP_USR-`).
+2. En el panel de la tienda entra a **⚙️ Ajustes** y pégalo. El panel lo revisa con Mercado Pago antes de guardarlo.
+3. Desde ese momento cada producto disponible con precio muestra **💳 Pagar en línea**. Al aprobarse el pago, la pieza se aparta sola y aparece en **💳 Pagos en línea**.
+4. Aviso de pagos (webhook): `https://puntobonito.store/mp-aviso.php` (se manda solo en cada orden; no hace falta configurarlo).

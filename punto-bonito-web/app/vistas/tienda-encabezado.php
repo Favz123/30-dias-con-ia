@@ -8,8 +8,9 @@
 $og_imagen = $og_imagen ?? url('/assets/img/og-image.jpg');
 $og_imagen_alt = $og_imagen_alt ?? 'Logo de Punto Bonito: mandala de colores con un bolso al centro';
 $seccionActual = $seccionActual ?? '';
+$avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (abre la sesión)
 $q = $q ?? '';
-$v = '?v=8';
+$v = '?v=9';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
@@ -73,6 +74,9 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <body>
 <a class="ubica-top" href="<?= e(TIENDA_UBICACION) ?>" <?= $ext ?>><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span><?= e(TIENDA_DIRECCION) ?><span class="ref"> · enfrente de Mimikal World</span></span><b>Cómo llegar</b></a>
 
+<?php if ($avisoPrueba): ?>
+<div class="aviso-prueba" role="note">🧪 Mercado Pago en modo prueba: solo tú ves “Pagar en línea”. Paga con una tarjeta de prueba y el nombre APRO.</div>
+<?php endif; ?>
 <header>
  <div class="wrap top">
   <a class="logo" href="/" id="top"><img src="/assets/img/logo.webp" width="92" height="92" alt="Logo Punto Bonito"><span><b>PUNTO<br>BONITO</b><small>Detalles que enamoran ♡</small></span></a>

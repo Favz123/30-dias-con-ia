@@ -24,21 +24,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($accion === 'mp') {
         $token = trim((string) ($_POST['mp_access_token'] ?? ''));
         if (!preg_match('/^(APP_USR|TEST)-[A-Za-z0-9_-]{20,}$/', $token)) {
-            $errores['mp'] = 'Ese no parece un Access Token. Debe empezar con APP_USR- (el de producción).';
+            $errores['mp'] = 'Ese no parece un Access Token. Debe empezar con APP_USR- o TEST-.';
         } else {
+            $anterior = (string) cfg('mp_access_token', '');
             guardar_ajuste('mp_access_token', $token);
             [$codigo, $r] = mp_api('GET', '/users/me');
             if ($codigo !== 200) {
-                guardar_ajuste('mp_access_token', '');
-                $errores['mp'] = 'Mercado Pago no aceptó ese Access Token. Revisa que lo copiaste completo (credenciales de producción).';
+                guardar_ajuste('mp_access_token', $anterior);
+                $errores['mp'] = 'Mercado Pago no aceptó ese Access Token. Revisa que lo copiaste completo.';
             } else {
+                // Es de prueba si así lo marcó ella, si empieza con TEST- o si la cuenta es un usuario de prueba.
+                $esPrueba = ($_POST['mp_modo'] ?? '') === 'prueba' || str_starts_with($token, 'TEST-')
+                    || in_array('test_user', (array) ($r['tags'] ?? []), true);
+                guardar_ajuste('mp_modo', $esPrueba ? 'prueba' : 'real');
                 $cuenta = (string) ($r['nickname'] ?? $r['email'] ?? '');
-                aviso('¡Mercado Pago conectado' . ($cuenta !== '' ? " con la cuenta $cuenta" : '') . '! Ya aparece el botón "Pagar en línea".');
+                aviso($esPrueba
+                    ? '🧪 Mercado Pago conectado en MODO PRUEBA' . ($cuenta !== '' ? " ($cuenta)" : '') . '. El botón "Pagar en línea" solo lo ves tú mientras tengas el panel abierto en este navegador.'
+                    : '¡Mercado Pago conectado' . ($cuenta !== '' ? " con la cuenta $cuenta" : '') . '! Ya aparece el botón "Pagar en línea" para todas.');
                 redirigir('/admin/ajustes.php');
             }
         }
     } elseif ($accion === 'mp_quitar') {
         guardar_ajuste('mp_access_token', '');
+        guardar_ajuste('mp_modo', '');
         aviso('Mercado Pago desconectado: el botón "Pagar en línea" ya no aparece en la tienda.');
         redirigir('/admin/ajustes.php');
     }
@@ -63,7 +71,21 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 
 <section class="panel">
   <h2>💳 Pagos en línea con Mercado Pago</h2>
-  <?php if ($tokenGuardado !== ''): ?>
+  <?php if ($tokenGuardado !== '' && mp_modo_prueba()): ?>
+    <p class="aviso-wa">🧪 <b>Modo prueba</b> (termina en …<?= e(substr($tokenGuardado, -4)) ?>). Las clientas <b>no</b> ven el botón Pagar en línea; solo tú, con el panel abierto en este navegador.</p>
+    <ol class="hint">
+      <li>Abre un producto de la tienda <b>en este mismo navegador</b> y toca <b>💳 Pagar en línea</b>. Llena tu nombre y WhatsApp.</li>
+      <li>En Mercado Pago entra con tu <b>usuario de prueba comprador</b> (si te lo pide) y paga con una tarjeta de prueba, por ejemplo Mastercard <code>5474 9254 3267 0366</code>, CVV <code>123</code>, vencimiento <code>11/30</code>, y como nombre del titular escribe <code>APRO</code> (pago aprobado) u <code>OTHE</code> (pago rechazado).</li>
+      <li>Al volver, revisa <a href="/admin/pagos.php">Pagos en línea</a>: debe salir el pago con tus datos y la pieza apartada. Después usa <b>Liberar 1</b> en ese producto para devolverla.</li>
+      <li>Cuando Mercado Pago te active las credenciales de producción, pega aquí el Access Token de producción y elige “De producción”.</li>
+    </ol>
+    <form method="post" data-confirm="¿Desconectar Mercado Pago?">
+      <?= csrf_campo() ?>
+      <input type="hidden" name="accion" value="mp_quitar">
+      <button class="btn danger block" type="submit">Desconectar Mercado Pago</button>
+    </form>
+    <details open style="margin-top:12px"><summary>Cambiar al Access Token de producción</summary>
+  <?php elseif ($tokenGuardado !== ''): ?>
     <p class="hint">✅ <b>Conectado</b> (termina en …<?= e(substr($tokenGuardado, -4)) ?>). En cada producto disponible con precio aparece el botón <b>Pagar en línea</b>. Los pagos aprobados apartan la pieza solos y se ven en <a href="/admin/pagos.php">Pagos en línea</a>.</p>
     <form method="post" data-confirm="¿Desconectar Mercado Pago? El botón Pagar en línea dejará de aparecer.">
       <?= csrf_campo() ?>
@@ -75,7 +97,8 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <p class="hint">Todavía no está conectado. Cuando tengas tu cuenta de Mercado Pago verificada:</p>
     <ol class="hint">
       <li>Entra a <a href="https://www.mercadopago.com.mx/developers/panel/app" target="_blank" rel="noopener">mercadopago.com.mx/developers</a> y crea una aplicación (Pagos en línea → Checkout Pro).</li>
-      <li>En <b>Credenciales de producción</b>, copia el <b>Access Token</b> (empieza con <code>APP_USR-</code>).</li>
+      <li>Primero haz la prueba: copia el <b>Access Token de prueba</b> (en tu aplicación, o en la de tu usuario de prueba vendedor), elige “De prueba” y pégalo aquí.</li>
+      <li>Cuando tengas las <b>Credenciales de producción</b>, pega ese Access Token y elige “De producción”.</li>
       <li>Pégalo aquí abajo y guarda. Solo se guarda en tu servidor; no lo compartas con nadie.</li>
     </ol>
   <?php endif; ?>
@@ -83,8 +106,13 @@ require APP_DIR . '/vistas/admin-encabezado.php';
       <?= csrf_campo() ?>
       <input type="hidden" name="accion" value="mp">
       <?php if (!empty($errores['mp'])): ?><div class="error"><p><?= e($errores['mp']) ?></p></div><?php endif; ?>
-      <label>Access Token de producción
-        <input type="password" name="mp_access_token" required autocomplete="off" placeholder="APP_USR-…">
+      <fieldset class="modo-mp" style="border:0;padding:0;margin:0 0 10px">
+        <legend style="font-weight:800;margin-bottom:6px">¿Qué credenciales vas a pegar?</legend>
+        <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="mp_modo" value="prueba" <?= !mp_modo_prueba() && $tokenGuardado !== '' ? '' : 'checked' ?>> 🧪 De prueba (para probar antes de cobrar de verdad)</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="mp_modo" value="real" <?= !mp_modo_prueba() && $tokenGuardado !== '' ? 'checked' : '' ?>> ✅ De producción (cobros reales)</label>
+      </fieldset>
+      <label>Access Token
+        <input type="password" name="mp_access_token" required autocomplete="off" placeholder="APP_USR-… o TEST-…">
       </label>
       <button class="btn primary block" type="submit">Conectar Mercado Pago</button>
     </form>

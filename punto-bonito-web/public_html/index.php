@@ -134,10 +134,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
 
 <?php if (!$listado): ?>
 <div class="hero">
- <picture>
-  <source media="(max-width:600px)" srcset="/assets/img/portada/hero-1080x400.webp" width="1080" height="400">
-  <img src="/assets/img/portada/hero-1920x480.webp" width="1920" height="480" alt="Boni te da la bienvenida a Punto Bonito" fetchpriority="high">
- </picture>
+ <img src="/assets/img/portada/banner-1735.webp" srcset="/assets/img/portada/banner-1080.webp 1080w, /assets/img/portada/banner-1735.webp 1735w" sizes="100vw" width="1735" height="527" alt="Boni de Punto Bonito: tu regalo bonito a solo unos clics de distancia. Bolsos, tazas, termos, llaveros y libros" fetchpriority="high">
 </div>
 <?php endif; ?>
 

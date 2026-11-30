@@ -141,6 +141,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
             <a class="c" href="<?= $waP('comprar') ?>"<?= $plantilla('comprar') ?> <?= $ext ?>>Comprar por WhatsApp</a>
             <a class="a" href="<?= $waP('apartar') ?>"<?= $plantilla('apartar') ?> <?= $ext ?>>Apartar</a>
             <a class="i" href="<?= $waP('info') ?>" <?= $ext ?>>Más info</a>
+            <?php if (carrito_visible() && $libres > 0): ?><button type="button" class="k" data-agregar="<?= e($p['codigo']) ?>" data-max="<?= $maxPiezas ?>" data-con-piezas>🛒 Agregar al carrito</button><?php endif; ?>
             <?php if ($pagable): ?><a class="p" href="/pagar.php?c=<?= e(rawurlencode($p['codigo'])) ?>" data-pagar rel="nofollow">💳 Pagar en línea con Mercado Pago</a><?php endif; ?>
           </div>
           <?php if ($pagable): ?><p class="nota-pago">Pago seguro con Mercado Pago. Al pagar te apartamos tu pieza y te escribimos para la entrega.</p><?php endif; ?>

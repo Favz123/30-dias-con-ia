@@ -337,6 +337,14 @@ function agregar_columnas(PDO $pdo, string $driver): void
             creado_en DATETIME NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
+    $colPedidos = $driver === 'sqlite'
+        ? array_column($pdo->query('PRAGMA table_info(pedidos)')->fetchAll(), 'name')
+        : $pdo->query('SHOW COLUMNS FROM pedidos')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('articulos', $colPedidos, true)) {   // carrito: [{"c":"BOL-0001","n":2}, …]
+        $pdo->exec($driver === 'sqlite'
+            ? "ALTER TABLE pedidos ADD COLUMN articulos TEXT NOT NULL DEFAULT ''"
+            : 'ALTER TABLE pedidos ADD COLUMN articulos TEXT NULL');
+    }
     $colPagos = $driver === 'sqlite'
         ? array_column($pdo->query('PRAGMA table_info(pagos)')->fetchAll(), 'name')
         : $pdo->query('SHOW COLUMNS FROM pagos')->fetchAll(PDO::FETCH_COLUMN);
@@ -1319,11 +1327,26 @@ function mp_registrar_pago(string $pagoId): ?array
     if ($codigo !== 200 || empty($r['id'])) {
         return null;
     }
-    if (!preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})(?:\*(\d{1,10}))?$/', (string) ($r['external_reference'] ?? ''), $m)) {
+    $ref = (string) ($r['external_reference'] ?? '');
+    $articulos = [];   // [[codigo, piezas], …] que se apartan al aprobarse
+    if (preg_match('/^PED-(\d{1,10})$/', $ref, $m)) {
+        // Pago del carrito: los productos vienen del pedido guardado.
+        $pedidoId = (int) $m[1];
+        $pedido = pedido_por_id($pedidoId);
+        if (!$pedido) {
+            return null;
+        }
+        foreach (articulos_pedido($pedido) as [$c, $n]) {
+            $articulos[] = [$c, $n];
+        }
+        [$codigoProd, $piezas] = ['VARIOS', array_sum(array_column($articulos, 1))];
+    } elseif (preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})(?:\*(\d{1,10}))?$/', $ref, $m)) {
+        [$codigoProd, $piezas] = [strtoupper($m[1]), max(1, (int) $m[2])];
+        $pedidoId = !empty($m[3]) ? (int) $m[3] : null;
+        $articulos[] = [$codigoProd, $piezas];
+    } else {
         return null;
     }
-    [$codigoProd, $piezas] = [strtoupper($m[1]), max(1, (int) $m[2])];
-    $pedidoId = !empty($m[3]) ? (int) $m[3] : null;
     $estado = (string) ($r['status'] ?? 'desconocido');
     $cliente = trim(((string) ($r['payer']['first_name'] ?? '')) . ' ' . ((string) ($r['payer']['last_name'] ?? '')));
     $correo = (string) ($r['payer']['email'] ?? '');
@@ -1348,9 +1371,11 @@ function mp_registrar_pago(string $pagoId): ?array
         }
         // Se apartan las piezas una sola vez: cuando el pago pasa a "approved".
         if ($estado === 'approved' && (!$antes || $antes['estado'] !== 'approved')) {
-            $prod = producto_por_codigo($codigoProd);
-            if ($prod && $prod['estado'] !== 'vendido') {
-                guardar_piezas($prod, $prod['cantidad'], $prod['apartadas'] + $piezas, $prod['vendidas']);
+            foreach ($articulos as [$c, $n]) {
+                $prod = producto_por_codigo($c);
+                if ($prod && $prod['estado'] !== 'vendido') {
+                    guardar_piezas($prod, $prod['cantidad'], min($prod['cantidad'], $prod['apartadas'] + $n), $prod['vendidas']);
+                }
             }
         }
         $pdo->commit();
@@ -1362,6 +1387,168 @@ function mp_registrar_pago(string $pagoId): ?array
     $st = $pdo->prepare('SELECT * FROM pagos WHERE pago_id = :id');
     $st->execute([':id' => (string) $r['id']]);
     return $st->fetch() ?: null;
+}
+
+/* ---------- Carrito ----------
+ * El carrito vive en el navegador de la clienta (localStorage) como "BOL-0001*2,TAZ-0003*1".
+ * El servidor siempre vuelve a revisar precios y piezas libres antes de cobrar.
+ */
+const CARRITO_MAX = 30;
+
+/** ¿Se muestra el carrito? A todas si la dueña lo activó en Ajustes; si no, solo a ella (vista previa). */
+function carrito_visible(): bool
+{
+    return ajuste('carrito') === 'publico' || mp_ve_admin();
+}
+
+/** Lee "BOL-0001*2,TAZ-0003*1" y devuelve [['p' => producto, 'n' => piezas, 'ok' => bool, 'motivo' => ''], …]. */
+function leer_carrito(string $texto): array
+{
+    $lineas = [];
+    foreach (array_slice(explode(',', $texto), 0, CARRITO_MAX) as $parte) {
+        if (!preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,2})$/', trim($parte), $m)) {
+            continue;
+        }
+        $codigo = strtoupper($m[1]);
+        if (isset($lineas[$codigo])) {
+            continue;
+        }
+        $p = producto_por_codigo($codigo);
+        if (!$p || !producto_visible($p)) {
+            continue;
+        }
+        $libres = piezas_libres($p);
+        $n = max(1, min((int) $m[2], 10));
+        $motivo = '';
+        if ($p['estado'] !== 'disponible' || $libres < 1) {
+            $motivo = 'Ya no está disponible';
+        } elseif ($n > $libres) {
+            $n = $libres;
+            $motivo = $libres === 1 ? 'Solo queda 1' : "Solo quedan $libres";
+        }
+        $lineas[$codigo] = ['p' => $p, 'n' => $n, 'ok' => $p['estado'] === 'disponible' && $libres > 0, 'motivo' => $motivo];
+    }
+    return array_values($lineas);
+}
+
+/** Texto del carrito para guardarlo o enviarlo: "BOL-0001*2,TAZ-0003*1" (solo lo disponible). */
+function carrito_texto(array $lineas): string
+{
+    return implode(',', array_map(fn ($l) => $l['p']['codigo'] . '*' . $l['n'], array_filter($lineas, fn ($l) => $l['ok'])));
+}
+
+/** Mensaje de WhatsApp con todo el pedido del carrito. */
+function mensaje_carrito(array $lineas, string $nombre = ''): string
+{
+    $txt = '¡Hola, Punto Bonito! 🛍️ Quiero hacer este *pedido*' . ($nombre !== '' ? ' (soy ' . $nombre . ')' : '') . ":\n";
+    $total = 0;
+    $sinPrecio = false;
+    foreach ($lineas as $l) {
+        if (!$l['ok']) {
+            continue;
+        }
+        $p = $l['p'];
+        $txt .= '• ' . $l['n'] . ' × ' . $p['nombre'] . ' (' . $p['codigo'] . ')';
+        if ($p['precio'] !== null) {
+            $txt .= ' · ' . precio((int) round($p['precio'] * $l['n']));
+            $total += $p['precio'] * $l['n'];
+        } else {
+            $sinPrecio = true;
+        }
+        $txt .= "\n";
+    }
+    $txt .= 'Total: ' . precio((int) round($total)) . ($sinPrecio ? ' + productos con precio por confirmar' : '') . "\n";
+    return $txt . '¿Cómo lo aparto o pago y cómo es la entrega?';
+}
+
+/** Revisa nombre y WhatsApp. Devuelve [nombre, telefono a 10 dígitos, errores]. */
+function validar_contacto(string $nombre, string $telefono): array
+{
+    $nombre = trim(preg_replace('/\s+/u', ' ', $nombre));
+    $tel = preg_replace('/\D/', '', $telefono);
+    if (strlen($tel) === 12 && str_starts_with($tel, '52')) {
+        $tel = substr($tel, 2);
+    }
+    $errores = [];
+    if (mb_strlen($nombre) < 3 || mb_strlen($nombre) > 80) {
+        $errores[] = 'Escribe tu nombre (como aparece en WhatsApp está bien).';
+    }
+    if (strlen($tel) !== 10) {
+        $errores[] = 'Escribe tu número de WhatsApp a 10 dígitos, por ejemplo 981 123 4567.';
+    }
+    return [$nombre, $tel, $errores];
+}
+
+/** Guarda el pedido del carrito con los datos de contacto. */
+function crear_pedido_carrito(array $lineas, string $nombre, string $telefono, string $nota): array
+{
+    [$nombre, $tel, $errores] = validar_contacto($nombre, $telefono);
+    if ($errores) {
+        return ['errores' => $errores];
+    }
+    $articulos = array_values(array_map(fn ($l) => ['c' => $l['p']['codigo'], 'n' => $l['n']], array_filter($lineas, fn ($l) => $l['ok'])));
+    $pdo = db();
+    $pdo->prepare('INSERT INTO pedidos (codigo, piezas, nombre, telefono, nota, articulos, creado_en) VALUES (:c, :p, :n, :t, :o, :ar, :a)')
+        ->execute([':c' => 'VARIOS', ':p' => array_sum(array_column($articulos, 'n')), ':n' => $nombre, ':t' => $tel,
+            ':o' => mb_substr(trim($nota), 0, 200), ':ar' => json_encode($articulos), ':a' => ahora()]);
+    return ['id' => (int) $pdo->lastInsertId(), 'nombre' => $nombre, 'telefono' => $tel];
+}
+
+/** Productos de un pedido: [[codigo, piezas], …]. Los pedidos de un solo producto también funcionan. */
+function articulos_pedido(array $pedido): array
+{
+    $lista = json_decode((string) ($pedido['articulos'] ?? ''), true);
+    if (is_array($lista) && $lista) {
+        return array_values(array_filter(array_map(fn ($a) => [strtoupper((string) ($a['c'] ?? '')), max(1, (int) ($a['n'] ?? 1))], $lista),
+            fn ($a) => preg_match('/^[A-Z]{1,3}-\d{1,6}$/', $a[0]) === 1));
+    }
+    return [[$pedido['codigo'], (int) $pedido['piezas']]];
+}
+
+/** Crea la orden de Mercado Pago con todos los productos del carrito. Devuelve la liga para pagar. */
+function mp_crear_pago_carrito(array $lineas, array $pedido): ?string
+{
+    $items = [];
+    foreach ($lineas as $l) {
+        if (!$l['ok'] || $l['p']['precio'] === null) {
+            continue;
+        }
+        $p = $l['p'];
+        $items[] = [
+            'id' => $p['codigo'],
+            'title' => mb_substr($p['nombre'], 0, 200),
+            'description' => CATEGORIAS[$p['categoria']]['singular'] . ' · Punto Bonito · ' . $p['codigo'],
+            'picture_url' => url(foto_url($p)),
+            'category_id' => 'others',
+            'quantity' => $l['n'],
+            'currency_id' => 'MXN',
+            'unit_price' => (float) $p['precio'],
+        ];
+    }
+    if (!$items) {
+        return null;
+    }
+    [$codigo, $r] = mp_api('POST', '/checkout/preferences', [
+        'items' => $items,
+        'external_reference' => 'PED-' . $pedido['id'],
+        'payer' => ['name' => $pedido['nombre'], 'phone' => ['area_code' => '52', 'number' => $pedido['telefono']]],
+        'statement_descriptor' => 'PUNTO BONITO',
+        'back_urls' => [
+            'success' => url('/pago.php?r=aprobado'),
+            'pending' => url('/pago.php?r=pendiente'),
+            'failure' => url('/pago.php?r=fallido'),
+        ],
+        'auto_return' => 'approved',
+        'notification_url' => url('/mp-aviso.php'),
+    ]);
+    if ($codigo < 200 || $codigo >= 300) {
+        error_log('Mercado Pago: no se pudo crear el pago del carrito (' . $codigo . ') ' . json_encode($r));
+        return null;
+    }
+    if (str_starts_with((string) cfg('mp_access_token', ''), 'TEST-') && !empty($r['sandbox_init_point'])) {
+        return $r['sandbox_init_point'];
+    }
+    return $r['init_point'] ?? null;
 }
 
 /** Guarda nombre y WhatsApp de quien va a pagar en línea. Devuelve el pedido o la lista de errores. */

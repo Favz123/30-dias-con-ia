@@ -54,6 +54,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirigir('/admin/ajustes.php');
             }
         }
+    } elseif ($accion === 'carrito') {
+        $publico = ($_POST['carrito'] ?? '') === 'publico';
+        guardar_ajuste('carrito', $publico ? 'publico' : '');
+        aviso($publico ? '🛒 Listo: el carrito ya lo ven todas tus clientas.' : 'El carrito quedó oculto: solo tú lo ves (vista previa).');
+        redirigir('/admin/ajustes.php');
     } elseif ($accion === 'mp_quitar') {
         guardar_ajuste('mp_access_token', '');
         guardar_ajuste('mp_modo', '');
@@ -85,6 +90,21 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <input name="whatsapp" inputmode="tel" value="<?= e(telefono_legible()) ?>" required>
   </label>
   <button class="btn primary block" type="submit">Guardar número</button>
+</form>
+
+<form class="panel" method="post">
+  <?= csrf_campo() ?>
+  <input type="hidden" name="accion" value="carrito">
+  <h2>🛒 Carrito de compras</h2>
+  <?php if (ajuste('carrito') === 'publico'): ?>
+    <p class="hint">✅ <b>Visible para todas.</b> Tus clientas pueden juntar varios productos y pagarlos juntos con Mercado Pago o mandar el pedido por WhatsApp.</p>
+    <input type="hidden" name="carrito" value="">
+    <button class="btn block" type="submit">Ocultar el carrito (volver a vista previa)</button>
+  <?php else: ?>
+    <p class="hint">👀 <b>Vista previa:</b> solo tú lo ves mientras tengas el panel abierto en este navegador. Abre la <a href="/" target="_blank" rel="noopener">tienda</a>, agrega productos y revisa cómo funciona.</p>
+    <input type="hidden" name="carrito" value="publico">
+    <button class="btn primary block" type="submit">Mostrar el carrito a todas</button>
+  <?php endif; ?>
 </form>
 
 <section class="panel">

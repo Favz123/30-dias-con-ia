@@ -9,8 +9,10 @@ $og_imagen = $og_imagen ?? url('/assets/img/og-image.jpg');
 $og_imagen_alt = $og_imagen_alt ?? 'Logo de Punto Bonito: mandala de colores con un bolso al centro';
 $seccionActual = $seccionActual ?? '';
 $avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (abre la sesión)
+$verCarrito = carrito_visible();
+$avisoCarrito = $verCarrito && ajuste('carrito') !== 'publico';
 $q = $q ?? '';
-$v = '?v=9';
+$v = '?v=10';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
@@ -74,6 +76,9 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <body>
 <a class="ubica-top" href="<?= e(TIENDA_UBICACION) ?>" <?= $ext ?>><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span><?= e(TIENDA_DIRECCION) ?><span class="ref"> · enfrente de Mimikal World</span></span><b>Cómo llegar</b></a>
 
+<?php if ($avisoCarrito): ?>
+<div class="aviso-prueba" role="note">👀 Vista previa del carrito: solo tú lo ves. Para mostrarlo a todas, actívalo en Panel → Ajustes.</div>
+<?php endif; ?>
 <?php if ($avisoPrueba): ?>
 <div class="aviso-prueba" role="note">🧪 Mercado Pago en modo prueba: solo tú ves “Pagar en línea”. Paga con una tarjeta de prueba y el nombre APRO.</div>
 <?php endif; ?>
@@ -84,6 +89,9 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
    <input name="q" type="search" value="<?= e($q) ?>" placeholder="¿Qué detalle bonito buscas?" aria-label="Buscar productos" autocomplete="off">
   </form>
+  <?php if ($verCarrito): ?>
+  <a class="ir-carrito" href="/carrito.php" data-ir-carrito aria-label="Mi carrito"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/></svg><span class="cuenta-carrito" data-cuenta-carrito hidden>0</span></a>
+  <?php endif; ?>
  </div>
 </header>
 

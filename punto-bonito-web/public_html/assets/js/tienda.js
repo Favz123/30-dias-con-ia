@@ -49,3 +49,31 @@ if(sel){
  sel.addEventListener('change',actualizar);actualizar();
 }
 }
+
+// Carrito: se guarda en este navegador como "BOL-0001*2,TAZ-0003*1".
+{
+const CLAVE='pb_carrito';
+const leer=()=>{const o={};(localStorage.getItem(CLAVE)||'').split(',').forEach(p=>{const m=/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,2})$/.exec(p);if(m)o[m[1].toUpperCase()]=+m[2]});return o};
+const texto=o=>Object.entries(o).map(([c,n])=>c+'*'+n).join(',');
+const guardar=o=>{localStorage.setItem(CLAVE,texto(o));pintar()};
+const pintar=()=>{const n=Object.values(leer()).reduce((a,b)=>a+b,0);document.querySelectorAll('[data-cuenta-carrito]').forEach(s=>{s.textContent=n;s.hidden=n===0})};
+const irCarrito=()=>{location.href='/carrito.php?c='+encodeURIComponent(texto(leer()))};
+document.querySelectorAll('[data-ir-carrito]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();irCarrito()}));
+document.querySelectorAll('[data-agregar]').forEach(b=>b.addEventListener('click',()=>{
+ const o=leer(),c=b.dataset.agregar,max=+b.dataset.max||1;
+ let n=1;if(b.hasAttribute('data-con-piezas')){const s=document.querySelector('[data-piezas]');if(s)n=+s.value||1}
+ o[c]=Math.min(max,(o[c]||0)+n);guardar(o);
+ const antes=b.textContent;b.textContent='✅ ¡Agregado! Ver carrito';b.classList.add('listo');
+ b.onclick=()=>irCarrito();setTimeout(()=>{b.textContent=antes;b.classList.remove('listo');b.onclick=null},4000);
+}));
+const pag=document.querySelector('[data-pagina-carrito]');
+if(pag){
+ const q=new URLSearchParams(location.search);
+ if(!q.has('c')&&Object.keys(leer()).length){irCarrito()}
+ else if(q.has('c')){localStorage.setItem(CLAVE,pag.dataset.texto||'')}   // el servidor ya quitó lo agotado
+ document.querySelectorAll('[data-cant]').forEach(s=>s.addEventListener('change',()=>{const o=leer();o[s.dataset.cant]=+s.value;guardar(o);irCarrito()}));
+ document.querySelectorAll('[data-quitar]').forEach(b=>b.addEventListener('click',()=>{const o=leer();delete o[b.dataset.quitar];guardar(o);irCarrito()}));
+}
+if(document.querySelector('[data-vaciar-carrito]'))localStorage.removeItem(CLAVE);
+pintar();
+}

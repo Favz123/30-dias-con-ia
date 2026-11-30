@@ -34,8 +34,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errores['mp'] = 'Mercado Pago no aceptó ese Access Token. Revisa que lo copiaste completo.';
             } else {
                 // Es de prueba si así lo marcó ella, si empieza con TEST- o si la cuenta es un usuario de prueba.
-                $esPrueba = ($_POST['mp_modo'] ?? '') === 'prueba' || str_starts_with($token, 'TEST-')
-                    || in_array('test_user', (array) ($r['tags'] ?? []), true);
+                $cuentaDePrueba = in_array('test_user', (array) ($r['tags'] ?? []), true);
+                $esPrueba = ($_POST['mp_modo'] ?? '') === 'prueba' || str_starts_with($token, 'TEST-') || $cuentaDePrueba;
+                // Para probar, la tienda debe cobrar con el VENDEDOR DE PRUEBA. Si el token APP_USR- es de la cuenta
+                // real, Mercado Pago rechaza el pago con "Una de las partes ... es de prueba".
+                if ($esPrueba && !$cuentaDePrueba && str_starts_with($token, 'APP_USR-')) {
+                    guardar_ajuste('mp_access_token', $anterior);
+                    $errores['mp'] = 'Ese Access Token es de tu cuenta REAL (' . ((string) ($r['nickname'] ?? 'sin nombre')) . '), no del vendedor de prueba. '
+                        . 'Para la prueba: entra a Mercado Pago Developers con el usuario y contraseña del VENDEDOR de prueba (en una ventana de incógnito), '
+                        . 'abre su aplicación y copia el Access Token de sus credenciales de producción.';
+                }
+            }
+            if (empty($errores['mp']) && $codigo === 200) {
                 guardar_ajuste('mp_modo', $esPrueba ? 'prueba' : 'real');
                 $cuenta = (string) ($r['nickname'] ?? $r['email'] ?? '');
                 aviso($esPrueba
@@ -53,6 +63,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tokenGuardado = (string) cfg('mp_access_token', '');
+// En modo prueba revisamos con qué cuenta está conectado, para avisar si es la real (el error más común).
+$cuentaConectada = null;
+if ($tokenGuardado !== '' && mp_modo_prueba()) {
+    [$cod, $yo] = mp_api('GET', '/users/me');
+    if ($cod === 200) {
+        $cuentaConectada = ['nombre' => (string) ($yo['nickname'] ?? ''), 'prueba' => in_array('test_user', (array) ($yo['tags'] ?? []), true)];
+    }
+}
 $titulo = 'Ajustes de la tienda';
 $volver = '/admin/';
 require APP_DIR . '/vistas/admin-encabezado.php';
@@ -73,6 +91,11 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   <h2>💳 Pagos en línea con Mercado Pago</h2>
   <?php if ($tokenGuardado !== '' && mp_modo_prueba()): ?>
     <p class="aviso-wa">🧪 <b>Modo prueba</b> (termina en …<?= e(substr($tokenGuardado, -4)) ?>). Las clientas <b>no</b> ven el botón Pagar en línea; solo tú, con el panel abierto en este navegador.</p>
+    <?php if ($cuentaConectada && !$cuentaConectada['prueba'] && str_starts_with($tokenGuardado, 'APP_USR-')): ?>
+      <div class="error"><p>⚠️ El token guardado es de tu cuenta <b>real</b> (<?= e($cuentaConectada['nombre']) ?>), por eso Mercado Pago dice “Una de las partes con la que intentas hacer el pago es de prueba”. Cámbialo abajo por el Access Token de la aplicación del <b>vendedor de prueba</b>.</p></div>
+    <?php elseif ($cuentaConectada): ?>
+      <p class="hint">Cuenta conectada: <b><?= e($cuentaConectada['nombre']) ?></b><?= $cuentaConectada['prueba'] ? ' (vendedor de prueba ✅)' : '' ?>.</p>
+    <?php endif; ?>
     <ol class="hint">
       <li>Abre un producto de la tienda <b>en este mismo navegador</b> y toca <b>💳 Pagar en línea</b>. Llena tu nombre y WhatsApp.</li>
       <li>En Mercado Pago entra con tu <b>usuario de prueba comprador</b> (si te lo pide) y paga con una tarjeta de prueba, por ejemplo Mastercard <code>5474 9254 3267 0366</code>, CVV <code>123</code>, vencimiento <code>11/30</code>, y como nombre del titular escribe <code>APRO</code> (pago aprobado) u <code>OTHE</code> (pago rechazado).</li>

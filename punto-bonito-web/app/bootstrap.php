@@ -1340,6 +1340,9 @@ function mp_registrar_pago(string $pagoId): ?array
             $articulos[] = [$c, $n];
         }
         [$codigoProd, $piezas] = ['VARIOS', array_sum(array_column($articulos, 1))];
+    } elseif (preg_match('/^PRUEBA-\d{1,12}$/', $ref)) {
+        // Cobro de revisión de Ajustes: se registra y avisa por correo, pero no aparta nada.
+        [$codigoProd, $piezas, $pedidoId] = ['PRUEBA', 1, null];
     } elseif (preg_match('/^([A-Za-z]{1,3}-\d{1,6})\*(\d{1,3})(?:\*(\d{1,10}))?$/', $ref, $m)) {
         [$codigoProd, $piezas] = [strtoupper($m[1]), max(1, (int) $m[2])];
         $pedidoId = !empty($m[3]) ? (int) $m[3] : null;
@@ -1441,6 +1444,10 @@ function avisar_pago_por_correo(array $pago): bool
     $pedido = pedido_por_id($pago['pedido_id'] !== null ? (int) $pago['pedido_id'] : null);
     $lineas = [];
     foreach ($pedido ? articulos_pedido($pedido) : [[$pago['codigo'], (int) $pago['piezas']]] as [$c, $n]) {
+        if ($c === 'PRUEBA') {
+            $lineas[] = '• Cobro de prueba de $10 (Revisar la conexión, en Ajustes)';
+            continue;
+        }
         $pr = producto_por_codigo($c);
         $lineas[] = '• ' . $n . ' × ' . ($pr ? $pr['nombre'] : 'Producto') . ' (' . $c . ')'
             . ($pr && $pr['precio'] !== null ? ' · ' . precio((int) round($pr['precio'] * $n)) : '');
@@ -1458,7 +1465,7 @@ function avisar_pago_por_correo(array $pago): bool
     if ($pago['cliente'] !== '') {
         $texto .= 'Datos en Mercado Pago: ' . $pago['cliente'] . "\n";
     }
-    $texto .= "\nLas piezas ya quedaron apartadas. Ver todos los pagos: " . url('/admin/pagos.php') . "\n";
+    $texto .= "\n" . ($pago['codigo'] === 'PRUEBA' ? '' : 'Las piezas ya quedaron apartadas. ') . 'Ver todos los pagos: ' . url('/admin/pagos.php') . "\n";
     $asunto = (mp_modo_prueba() ? '[Prueba] ' : '') . 'Nueva venta en línea · ' . precio((int) round((float) $pago['monto']))
         . ($pedido ? ' · ' . $pedido['nombre'] : '');
     return enviar_correo($para, $asunto, $texto);

@@ -81,7 +81,7 @@ $ico = [
     'facebook'  => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21z"/></svg>',
     'instagram' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
 ];
-$v = '?v=3';
+$v = '?v=4';
 ?><!DOCTYPE html>
 <html lang="es-MX">
 <head>
@@ -156,6 +156,8 @@ $v = '?v=3';
    <a class="tj t2" href="prueba.php?seccion=accesorios"><img src="/assets/img/prueba/accesorios.webp" alt=""><div><b>Accesorios</b><span>Ver colección</span></div></a>
    <a class="tj t3" href="prueba.php?seccion=libros"><img src="/assets/img/prueba/libros.webp" alt=""><div><b>Libros</b><span>Ver selección</span></div></a>
    <a class="tj t4" href="prueba.php?seccion=tazas-y-termos"><img src="/assets/img/prueba/tazas.webp" alt=""><div><b>Tazas y termos</b><span>Ver colección</span></div></a>
+   <a class="tj t5" href="prueba.php?seccion=plumas"><img src="/assets/img/prueba/plumas.svg" alt=""><div><b>Plumas</b><span>Ver colección</span></div></a>
+   <a class="tj t6" href="prueba.php?seccion=mandiles"><img src="/assets/img/prueba/mandiles.svg" alt=""><div><b>Mandiles</b><span>Ver colección</span></div></a>
   </div>
  </section>
 <?php else: ?>

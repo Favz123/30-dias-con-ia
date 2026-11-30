@@ -7,6 +7,20 @@ requiere_login();
 // "Revisar de nuevo": vuelve a preguntar a Mercado Pago por un pago (por si el aviso no llegó).
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
+    $accion = (string) ($_POST['accion'] ?? '');
+    if ($accion === 'buscar') {
+        $n = mp_buscar_pagos_recientes();
+        aviso($n < 0 ? 'Mercado Pago no respondió. Intenta de nuevo en un rato.' : ($n === 0 ? 'No encontramos pagos nuevos de la tienda en los últimos 7 días.' : "Listo: se revisaron $n pagos de la tienda."), $n < 0 ? 'error' : 'ok');
+        redirigir('/admin/pagos.php');
+    }
+    if ($accion === 'reenviar') {
+        $st = db()->prepare('SELECT * FROM pagos WHERE pago_id = :id');
+        $st->execute([':id' => preg_replace('/\D/', '', (string) ($_POST['pago_id'] ?? ''))]);
+        $pg = $st->fetch();
+        $ok = $pg && avisar_pago_por_correo($pg);
+        aviso($ok ? 'Correo reenviado a ' . ajuste('correo_avisos') . '.' : 'No se pudo enviar el correo. Revisa tu correo en Ajustes.', $ok ? 'ok' : 'error');
+        redirigir('/admin/pagos.php');
+    }
     $id = preg_replace('/\D/', '', (string) ($_POST['pago_id'] ?? ''));
     aviso(mp_registrar_pago($id) ? 'Pago actualizado.' : 'No se encontró ese pago en Mercado Pago.', 'ok');
     redirigir('/admin/pagos.php');
@@ -43,6 +57,18 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   <p class="aviso-wa">Mercado Pago todavía no está conectado. Se conecta en <a href="/admin/ajustes.php">Ajustes de la tienda</a>.</p>
 <?php endif; ?>
 <section class="panel">
+  <h2>¿Falta algún pago?</h2>
+  <p class="hint">Si alguien te pagó y no aparece aquí, toca el botón: revisamos directo en Mercado Pago los pagos de los últimos 7 días.</p>
+  <form method="post">
+    <?= csrf_campo() ?>
+    <input type="hidden" name="accion" value="buscar">
+    <button class="btn primary block" type="submit">🔄 Buscar pagos en Mercado Pago</button>
+  </form>
+  <?php if ((string) ajuste('mp_ultimo_aviso') !== ''): ?><p class="hint">Último aviso automático de Mercado Pago: <?= e((string) ajuste('mp_ultimo_aviso')) ?></p><?php endif; ?>
+  <?php if ((string) ajuste('correo_ultimo') !== ''): ?><p class="hint">Último correo de venta: <?= e((string) ajuste('correo_ultimo')) ?></p><?php endif; ?>
+</section>
+
+<section class="panel">
   <h2>Pagos recibidos</h2>
   <p class="hint">Cuando un pago queda <b>Pagado</b>, la pieza se aparta sola. Al entregarla, usa <b>🎉 Pagó 1 apartada</b> en el producto para contarla como vendida.</p>
   <?php if (!$pagos): ?>
@@ -65,6 +91,14 @@ require APP_DIR . '/vistas/admin-encabezado.php';
           </div>
           <?php if ($ped): ?>
             <a class="btn block wa-cliente" href="<?= e($waCliente($ped['telefono'], '¡Hola, ' . $ped['nombre'] . '! 💖 Te escribimos de Punto Bonito por tu compra en línea' . ($prod ? ' de ' . $prod['nombre'] : '') . '. ')) ?>" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>
+          <?php endif; ?>
+          <?php if ($pg['estado'] === 'approved' && (string) ajuste('correo_avisos') !== ''): ?>
+            <form method="post" class="mini-form">
+              <?= csrf_campo() ?>
+              <input type="hidden" name="accion" value="reenviar">
+              <input type="hidden" name="pago_id" value="<?= e($pg['pago_id']) ?>">
+              <button class="btn block" type="submit">📧 Reenviarme el correo de esta venta</button>
+            </form>
           <?php endif; ?>
           <?php if ($pg['estado'] !== 'approved' || ($pg['orden_id'] ?? '') === ''): ?>
             <form method="post" class="mini-form">

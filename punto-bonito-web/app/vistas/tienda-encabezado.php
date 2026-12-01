@@ -12,7 +12,7 @@ $avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (a
 $verCarrito = carrito_visible();
 $avisoCarrito = $verCarrito && ajuste('carrito') !== 'publico';
 $q = $q ?? '';
-$v = '?v=11';
+$v = '?v=12';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
@@ -98,7 +98,7 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <nav class="barra" aria-label="Secciones">
  <ul class="menu">
   <?php foreach ($iconosMenu as $s => $ico): ?>
-  <li><a href="<?= e(seccion_url($s)) ?>"<?= $seccionActual === $s ? ' class="act" aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $ico ?></svg><?= e(SECCIONES[$s]['nombre']) ?></a></li>
+  <li><a href="<?= e(seccion_url($s)) ?>"<?= $seccionActual === $s ? ' class="act" aria-current="page"' : (($seccionActual !== '' && (SECCIONES[$seccionActual]['dentro'] ?? '') === $s) ? ' class="act"' : '') ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $ico ?></svg><?= e(SECCIONES[$s]['nombre']) ?></a></li>
   <?php endforeach; ?>
   <li id="acc"><button type="button" aria-expanded="false" aria-controls="subAcc"<?= $enAccesorios ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/></svg>Accesorios<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
    <ul class="sub" id="subAcc">

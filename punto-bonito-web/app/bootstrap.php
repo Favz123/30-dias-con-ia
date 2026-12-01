@@ -32,6 +32,13 @@ function cfg(string $clave, $defecto = null)
 
 date_default_timezone_set(cfg('zona_horaria', 'America/Merida'));
 
+// En la tienda real los errores de PHP no se muestran en pantalla (dirían rutas y datos internos);
+// quedan en el registro de errores de Hostinger.
+if (PHP_SAPI !== 'cli' && !str_starts_with((string) cfg('sitio_url', ''), 'http://localhost')) {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+}
+
 // Las páginas cambian cuando un producto se aparta o se vende: el navegador
 // debe volver a preguntar siempre (evita mostrar "vendida" cuando ya no lo está).
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
@@ -60,6 +67,8 @@ const CATEGORIAS = [
               'descripcion' => 'Carteras bonitas y prácticas para tus billetes, tarjetas y monedas, en colores y diseños para cada estilo.'],
     'LIB' => ['slug' => 'libros',        'nombre' => 'Libros',        'singular' => 'Libro',        'icono' => '📚', 'color' => 'azul',
               'descripcion' => 'Libros, libretas y lecturas bonitas para consentirte o regalar, con el estilo de Punto Bonito.'],
+    'SEP' => ['slug' => 'separadores',   'nombre' => 'Separadores',   'singular' => 'Separador',    'icono' => '🔖', 'color' => 'morado',
+              'descripcion' => 'Separadores de libros bonitos para marcar tu página favorita. Un detalle perfecto para regalar a quien ama leer.'],
     'LAP' => ['slug' => 'lapiceras',     'nombre' => 'Lapiceras',     'singular' => 'Lapicera',     'icono' => '✏️', 'color' => 'verde', 'oculta' => true,
               'descripcion' => 'Lapiceras y estuches escolares para guardar lápices, plumas y colores. Ideales para la escuela o la oficina.'],
     'TAZ' => ['slug' => 'tazas',         'nombre' => 'Tazas',         'singular' => 'Taza',         'icono' => '☕', 'color' => 'morado',
@@ -691,10 +700,34 @@ function crear_usuario(string $usuario, string $clave): int
 }
 
 /** Freno contra quien intente adivinar: 5 fallos seguidos = 60 s de espera. Devuelve segundos por esperar. */
+/*
+ * Freno contra quien intenta adivinar contraseñas: 5 fallos seguidos = 1 minuto de espera (10 = 15 minutos).
+ * Se cuenta por dirección de internet (IP) en la base de datos, no sólo en la sesión,
+ * porque un programa puede borrar su cookie en cada intento y así se saltaría el freno.
+ */
+function llave_intentos(string $clave): string
+{
+    return 'f_' . substr($clave, 0, 10) . '_' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 16);
+}
+
+/** [fallos, bloqueado hasta (timestamp)] de esta IP. */
+function leer_intentos(string $clave): array
+{
+    $v = explode('|', (string) ajuste(llave_intentos($clave)));
+    $fallos = (int) ($v[0] ?? 0);
+    $hasta = (int) ($v[1] ?? 0);
+    $ultimo = (int) ($v[2] ?? 0);
+    if ($ultimo < time() - 3600) {
+        return [0, 0];   // pasó una hora sin fallos: se empieza de cero
+    }
+    return [$fallos, $hasta];
+}
+
 function espera_intentos(string $clave): int
 {
     iniciar_sesion();
-    return max(0, (int) ($_SESSION['bloqueo'][$clave] ?? 0) - time());
+    [, $hasta] = leer_intentos($clave);
+    return max(0, (int) ($_SESSION['bloqueo'][$clave] ?? 0) - time(), $hasta - time());
 }
 
 function registrar_fallo(string $clave): void
@@ -705,6 +738,24 @@ function registrar_fallo(string $clave): void
         $_SESSION['bloqueo'][$clave] = time() + 60;
         $_SESSION['fallos'][$clave] = 0;
     }
+    [$fallos] = leer_intentos($clave);
+    $fallos++;
+    $hasta = $fallos % 5 === 0 ? time() + ($fallos >= 10 ? 900 : 60) : 0;
+    guardar_ajuste(llave_intentos($clave), $fallos . '|' . $hasta . '|' . time());
+    // Limpia los registros viejos de otras IP para que la tabla no crezca.
+    if (random_int(1, 20) === 1) {
+        foreach (db()->query("SELECT clave, valor FROM ajustes WHERE clave LIKE 'f!_%' ESCAPE '!'")->fetchAll(PDO::FETCH_KEY_PAIR) as $k => $v) {
+            if ((int) (explode('|', (string) $v)[2] ?? 0) < time() - 3600) {
+                guardar_ajuste((string) $k, '');
+            }
+        }
+    }
+}
+
+function limpiar_intentos(string $clave): void
+{
+    unset($_SESSION['fallos'][$clave], $_SESSION['bloqueo'][$clave]);
+    guardar_ajuste(llave_intentos($clave), '');
 }
 
 /* ---------- Fotos ---------- */
@@ -803,7 +854,7 @@ function jsonld_tienda(): array
             'caption' => 'Logo de Punto Bonito',
         ],
         'image' => [url('/assets/img/logo-512.png')],
-        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles. Aparta o compra por WhatsApp.',
+        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles. Aparta o compra por WhatsApp.',
         'currenciesAccepted' => 'MXN',
         'areaServed' => 'MX',
         'hasOfferCatalog' => [
@@ -1111,6 +1162,7 @@ const CORRECCIONES_BUSQUEDA = [
     'monedera' => 'monedero', 'kartera' => 'cartera',
     'vazo' => 'vaso', 'vazos' => 'vasos', 'thermo' => 'termo', 'thermos' => 'termos',
     'aretez' => 'aretes', 'espeho' => 'espejo',
+    'cerapador' => 'separador', 'seperador' => 'separador', 'saparador' => 'separador', 'marcapaginas' => 'separador',
     'jello' => 'hello', 'kiti' => 'kitty', 'kity' => 'kitty', 'cinamoroll' => 'cinnamoroll', 'cinamorol' => 'cinnamoroll',
 ];
 
@@ -1715,12 +1767,16 @@ const ESTADOS_PAGO = [
 
 /* ---------- Secciones del menú de la tienda ----------
  * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;
- * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>.
+ * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>, salvo que exista una
+ * categoría con el mismo slug: Libros (libros + separadores) sigue en /categoria/libros para no perder Google.
+ * 'dentro' => 'libros': la sección vive dentro de otra (sale en sus migas y no en el menú).
  * 'menu' => true: aparece dentro del desplegable de Accesorios.
  */
 const SECCIONES = [
     'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL']],
-    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB']],
+    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB', 'SEP'],
+                         'descripcion' => 'Libros y separadores de libros bonitos para consentirte o regalar a quien ama leer. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'separadores'    => ['nombre' => 'Separadores',    'cats' => ['SEP'], 'dentro' => 'libros'],
     'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
     'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
     'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
@@ -1739,7 +1795,10 @@ const SECCIONES = [
 function seccion_url(string $slug): string
 {
     $s = SECCIONES[$slug] ?? null;
-    return $s && count($s['cats']) === 1 ? '/categoria/' . CATEGORIAS[$s['cats'][0]]['slug'] : '/seccion/' . $slug;
+    if ($s && count($s['cats']) === 1) {
+        return '/categoria/' . CATEGORIAS[$s['cats'][0]]['slug'];
+    }
+    return categoria_por_slug($slug) !== null ? '/categoria/' . $slug : '/seccion/' . $slug;
 }
 
 /** La sección de una categoría (para las migas de la ficha del producto). */

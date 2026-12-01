@@ -2,7 +2,7 @@
 /**
  * Encabezado de la tienda: <head> con SEO, franja de dirección, logo con buscador y menú morado.
  * Variables: $titulo, $descripcion, $canonical (ruta), $og_imagen (URL absoluta, opcional),
- * $og_imagen_alt, $noindex (bool), $jsonld (lista), $q (búsqueda), $seccionActual (slug).
+ * $og_imagen_alt, $og_tipo y $og_precio (ficha de producto), $noindex (bool), $jsonld (lista), $q (búsqueda), $seccionActual (slug).
  * Después de incluirlo, cada página abre su propio <main class="wrap"> (tienda-pie.php lo cierra).
  */
 $og_imagen = $og_imagen ?? url('/assets/img/og-image.jpg');
@@ -41,7 +41,11 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <link rel="canonical" href="<?= e(url($canonical)) ?>">
 <?php endif; ?>
 <meta name="theme-color" content="#6b2fa0">
-<meta property="og:type" content="website">
+<meta property="og:type" content="<?= e($og_tipo ?? 'website') ?>">
+<?php if (!empty($og_precio)): ?>
+<meta property="product:price:amount" content="<?= e((string) $og_precio) ?>">
+<meta property="product:price:currency" content="MXN">
+<?php endif; ?>
 <meta property="og:locale" content="es_MX">
 <meta property="og:site_name" content="Punto Bonito">
 <meta property="og:title" content="<?= e($titulo) ?>">

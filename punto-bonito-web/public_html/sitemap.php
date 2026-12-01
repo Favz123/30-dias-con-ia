@@ -5,7 +5,10 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 
 header('Content-Type: application/xml; charset=utf-8');
 
-$st = db()->prepare("SELECT codigo, foto, actualizado_en FROM productos WHERE estado <> 'vendido' ORDER BY id DESC");
+// Sólo productos que se ven en la tienda (ni vendidos ni de categorías ocultas, como Lapiceras).
+$ocultas = array_keys(array_diff_key(CATEGORIAS, categorias_activas()));
+$filtroOcultas = $ocultas ? " AND categoria NOT IN ('" . implode("','", array_map(fn ($c) => preg_replace('/[^A-Z]/', '', $c), $ocultas)) . "')" : '';
+$st = db()->prepare("SELECT codigo, foto, actualizado_en FROM productos WHERE estado <> 'vendido'$filtroOcultas ORDER BY id DESC");
 $st->execute();
 
 echo '<?xml version="1.0" encoding="UTF-8"?>', "\n";
@@ -31,4 +34,6 @@ foreach ($st as $fila) {
     }
     echo '</url>', "\n";
 }
+// Página de enlaces (la del código QR "Escanéame").
+echo '<url><loc>', e(url('/enlaces.html')), '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>', "\n";
 echo '</urlset>', "\n";

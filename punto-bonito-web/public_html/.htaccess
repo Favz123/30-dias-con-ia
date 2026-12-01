@@ -24,6 +24,16 @@ ErrorDocument 404 /producto.php
   Require all denied
 </FilesMatch>
 
+# Respaldos, bases de datos y registros nunca se abren desde internet.
+<FilesMatch "\.(?i:sql|sqlite3?|db|bak|old|orig|swp|log|ini|env|md|sh|zip|tar|gz)$|~$">
+  Require all denied
+</FilesMatch>
+
+# No anunciar la versión de PHP del servidor.
+<IfModule mod_headers.c>
+  Header unset X-Powered-By
+</IfModule>
+
 # Caché del navegador para fotos, estilos y scripts
 <IfModule mod_expires.c>
   ExpiresActive On
@@ -38,15 +48,4 @@ ErrorDocument 404 /producto.php
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "SAMEORIGIN"
-  # El navegador siempre entra con candado (https) durante un año.
-  Header always set Strict-Transport-Security "max-age=31536000"
-  # La tienda no usa cámara, micrófono ni ubicación.
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-  # No anunciar la versión de PHP del servidor.
-  Header unset X-Powered-By
 </IfModule>
-
-# Archivos que nunca deben abrirse desde internet (respaldos, bases de datos, registros).
-<FilesMatch "\.(?i:sql|sqlite3?|db|bak|old|orig|swp|log|ini|env|md|sh|zip|tar|gz)$|~$">
-  Require all denied
-</FilesMatch>

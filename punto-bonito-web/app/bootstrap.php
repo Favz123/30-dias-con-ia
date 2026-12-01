@@ -358,11 +358,6 @@ function agregar_columnas(PDO $pdo, string $driver): void
             ? 'ALTER TABLE pagos ADD COLUMN pedido_id INTEGER NULL'
             : 'ALTER TABLE pagos ADD COLUMN pedido_id INT UNSIGNED NULL AFTER pago_id');
     }
-    // Intentos fallidos de contraseña por conexión (freno contra robots que adivinan).
-    $pdo->exec($driver === 'sqlite'
-        ? 'CREATE TABLE IF NOT EXISTS intentos (llave TEXT PRIMARY KEY, fallos INTEGER NOT NULL DEFAULT 0, desde INTEGER NOT NULL, hasta INTEGER NOT NULL DEFAULT 0)'
-        : 'CREATE TABLE IF NOT EXISTS intentos (llave VARCHAR(40) PRIMARY KEY, fallos INT UNSIGNED NOT NULL DEFAULT 0, desde INT UNSIGNED NOT NULL, hasta INT UNSIGNED NOT NULL DEFAULT 0)
-            ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     // Costo de compra por pieza (sólo se ve en el panel).
     if (!in_array('costo', $columnas, true)) {
         $pdo->exec($driver === 'sqlite'
@@ -695,77 +690,20 @@ function crear_usuario(string $usuario, string $clave): int
     return (int) db()->lastInsertId();
 }
 
-/**
- * Freno contra quien intente adivinar contraseñas. Dos candados:
- *  - en la sesión: 5 fallos seguidos = 60 s de espera;
- *  - por dirección IP, guardado en la base de datos (sirve aunque el robot borre sus cookies):
- *    10 fallos en 15 minutos = 15 minutos sin poder intentar desde esa conexión.
- * Devuelve los segundos que faltan por esperar.
- */
-const INTENTOS_POR_IP = 10;
-const INTENTOS_VENTANA = 900;   // 15 minutos
-
-function intentos_llave(string $clave): string
-{
-    return substr(hash('sha256', $clave . '|' . (string) ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 40);
-}
-
+/** Freno contra quien intente adivinar: 5 fallos seguidos = 60 s de espera. Devuelve segundos por esperar. */
 function espera_intentos(string $clave): int
 {
     iniciar_sesion();
-    $espera = max(0, (int) ($_SESSION['bloqueo'][$clave] ?? 0) - time());
-    try {
-        $st = db()->prepare('SELECT hasta FROM intentos WHERE llave = :k');
-        $st->execute([':k' => intentos_llave($clave)]);
-        $espera = max($espera, (int) $st->fetchColumn() - time());
-    } catch (Throwable $e) {
-        // Si la tabla no se pudo crear, queda el candado de la sesión.
-    }
-    return max(0, $espera);
+    return max(0, (int) ($_SESSION['bloqueo'][$clave] ?? 0) - time());
 }
 
 function registrar_fallo(string $clave): void
 {
-    iniciar_sesion();
     sleep(1);
     $_SESSION['fallos'][$clave] = (int) ($_SESSION['fallos'][$clave] ?? 0) + 1;
     if ($_SESSION['fallos'][$clave] >= 5) {
         $_SESSION['bloqueo'][$clave] = time() + 60;
         $_SESSION['fallos'][$clave] = 0;
-    }
-    try {
-        $pdo = db();
-        $llave = intentos_llave($clave);
-        $ahora = time();
-        $pdo->prepare('DELETE FROM intentos WHERE desde < :viejo AND hasta < :ahora')
-            ->execute([':viejo' => $ahora - 86400, ':ahora' => $ahora]);
-        $st = $pdo->prepare('SELECT fallos, desde FROM intentos WHERE llave = :k');
-        $st->execute([':k' => $llave]);
-        $fila = $st->fetch() ?: ['fallos' => 0, 'desde' => $ahora];
-        if ((int) $fila['desde'] < $ahora - INTENTOS_VENTANA) {
-            $fila = ['fallos' => 0, 'desde' => $ahora];
-        }
-        $fallos = (int) $fila['fallos'] + 1;
-        $hasta = 0;
-        if ($fallos >= INTENTOS_POR_IP) {
-            [$fallos, $hasta] = [0, $ahora + INTENTOS_VENTANA];
-        }
-        $pdo->prepare('DELETE FROM intentos WHERE llave = :k')->execute([':k' => $llave]);
-        $pdo->prepare('INSERT INTO intentos (llave, fallos, desde, hasta) VALUES (:k, :f, :d, :h)')
-            ->execute([':k' => $llave, ':f' => $fallos, ':d' => (int) $fila['desde'], ':h' => $hasta]);
-    } catch (Throwable $e) {
-        error_log('No se pudo registrar el intento fallido: ' . $e->getMessage());
-    }
-}
-
-/** Entró bien: se borran sus fallos. */
-function limpiar_intentos(string $clave): void
-{
-    iniciar_sesion();
-    unset($_SESSION['fallos'][$clave], $_SESSION['bloqueo'][$clave]);
-    try {
-        db()->prepare('DELETE FROM intentos WHERE llave = :k')->execute([':k' => intentos_llave($clave)]);
-    } catch (Throwable $e) {
     }
 }
 

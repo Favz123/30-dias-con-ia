@@ -13,7 +13,7 @@ if ((int) db()->query('SELECT COUNT(*) FROM usuarios')->fetchColumn() === 0) {
 
 $error = '';
 $usuario = '';
-$espera = espera_intentos('entrar');
+$espera = max(0, (int) ($_SESSION['bloqueo_hasta'] ?? 0) - time());
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
@@ -27,12 +27,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $st->execute([':u' => $usuario]);
         $fila = $st->fetch();
         if ($fila && password_verify($clave, $fila['clave_hash'])) {
-            limpiar_intentos('entrar');
+            unset($_SESSION['intentos'], $_SESSION['bloqueo_hasta']);
             $hash = password_needs_rehash($fila['clave_hash'], PASSWORD_DEFAULT) ? cambiar_clave((int) $fila['id'], $clave) : $fila['clave_hash'];
             abrir_sesion((int) $fila['id'], $fila['usuario'], $hash);
             redirigir('/admin/');
         }
-        registrar_fallo('entrar');   // espera 1 s y cuenta el fallo (en la sesión y por conexión)
+        sleep(1); // frena a quien intente adivinar contraseñas
+        $_SESSION['intentos'] = (int) ($_SESSION['intentos'] ?? 0) + 1;
+        if ($_SESSION['intentos'] >= 5) {
+            $_SESSION['bloqueo_hasta'] = time() + 60;
+            $_SESSION['intentos'] = 0;
+        }
         $error = 'Usuario o contraseña incorrectos.';
     }
 }

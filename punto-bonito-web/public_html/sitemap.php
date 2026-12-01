@@ -15,8 +15,6 @@ echo '<?xml version="1.0" encoding="UTF-8"?>', "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">', "\n";
 echo '<url><loc>', e(url('/')), '</loc><changefreq>daily</changefreq><priority>1.0</priority>',
     '<image:image><image:loc>', e(url('/assets/img/logo-512.png')), '</image:loc></image:image></url>', "\n";
-// Página de enlaces (la del código QR "Escanéame").
-echo '<url><loc>', e(url('/enlaces.html')), '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>', "\n";
 // Sólo las categorías que ya tienen productos (las vacías no se indexan).
 $conteo = contar_por_categoria();
 foreach (categorias_activas() as $clave => $t) {
@@ -38,4 +36,6 @@ foreach ($st as $fila) {
     }
     echo '</url>', "\n";
 }
+// Página de enlaces (la del código QR "Escanéame").
+echo '<url><loc>', e(url('/enlaces.html')), '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>', "\n";
 echo '</urlset>', "\n";

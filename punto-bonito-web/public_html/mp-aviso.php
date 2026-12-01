@@ -5,8 +5,9 @@ declare(strict_types=1);
 require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstrap.php' : __DIR__ . '/app/bootstrap.php';
 
 $cuerpo = json_decode((string) file_get_contents('php://input'), true) ?: [];
-$tipo = (string) ($_GET['type'] ?? $_GET['topic'] ?? $cuerpo['type'] ?? $cuerpo['topic'] ?? '');
-$id = (string) ($_GET['data_id'] ?? $_GET['data.id'] ?? $cuerpo['data']['id'] ?? $_GET['id'] ?? '');
+// Solo letras/guiones y números cortos: cualquiera puede llamar a esta dirección.
+$tipo = mb_substr(preg_replace('/[^a-z_.]/', '', strtolower((string) ($_GET['type'] ?? $_GET['topic'] ?? $cuerpo['type'] ?? $cuerpo['topic'] ?? ''))), 0, 30);
+$id = mb_substr(preg_replace('/\D/', '', (string) ($_GET['data_id'] ?? $_GET['data.id'] ?? $cuerpo['data']['id'] ?? $_GET['id'] ?? '')), 0, 30);
 
 $resultado = 'ignorado';
 if ($tipo === 'payment' && $id !== '') {
@@ -22,7 +23,7 @@ if ($tipo === 'payment' && $id !== '') {
     }
 }
 // Último aviso recibido, para revisarlo en el panel.
-if ($tipo !== '') {
+if (in_array($tipo, ['payment', 'merchant_order'], true)) {
     guardar_ajuste('mp_ultimo_aviso', date('d/m/Y H:i') . " · $tipo $id · $resultado");
 }
 http_response_code(200);

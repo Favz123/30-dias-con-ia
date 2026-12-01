@@ -40,6 +40,8 @@ $descripcion = $p['descripcion'] !== ''
 $canonical = producto_url($p);
 $og_imagen = url(foto_url($p));
 $og_imagen_alt = texto_alt($p);
+$og_tipo = 'product';
+$og_precio = $p['precio'];
 // Medidas reales de la foto, para que la página no "brinque" al cargar.
 $medidas = $p['foto'] !== '' ? @getimagesize(rtrim((string) cfg('carpeta_fotos'), '/') . '/' . $p['foto']) : false;
 [$fotoAncho, $fotoAlto] = $medidas ? [$medidas[0], $medidas[1]] : [1200, 1200];

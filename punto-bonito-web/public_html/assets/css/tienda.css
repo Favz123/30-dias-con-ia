@@ -92,6 +92,7 @@ nav.barra{background:var(--morado);position:sticky;top:0;z-index:20;box-shadow:0
 .lista{padding:26px 0 10px}
 .lista[hidden],.inicio[hidden]{display:none}
 .migas{font-size:14px;color:var(--muted);margin:0 0 6px}.migas a{color:var(--morado);font-weight:700}
+.ver-solo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px;color:var(--muted)}.ver-solo .chip{text-decoration:none;color:var(--morado);font-weight:700}
 .lista h1{font:700 clamp(28px,4vw,40px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:0 0 4px}
 .cuenta{margin:0 0 18px;color:var(--muted)}
 .prods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}

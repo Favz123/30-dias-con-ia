@@ -18,17 +18,19 @@ $seccionActual = '';
 $noExiste = false;
 if (isset($_GET['seccion'])) {
     $s = (string) $_GET['seccion'];
-    if (isset(SECCIONES[$s]) && count(SECCIONES[$s]['cats']) > 1) {
+    if (isset(SECCIONES[$s]) && seccion_url($s) === '/seccion/' . $s) {
         $seccionActual = $s;
     } elseif (isset(SECCIONES[$s])) {
-        header('Location: ' . seccion_url($s), true, 301);   // las de una categoría viven en /categoria/
+        header('Location: ' . seccion_url($s), true, 301);   // las de una categoría (y Libros) viven en /categoria/
         exit;
     } else {
         $noExiste = true;
     }
 } elseif (isset($_GET['categoria'])) {
     $clave = categoria_por_slug((string) $_GET['categoria']);
-    if ($clave) {
+    if ($clave && isset(SECCIONES[$_GET['categoria']]) && count(SECCIONES[$_GET['categoria']]['cats']) > 1) {
+        $seccionActual = (string) $_GET['categoria'];   // Libros: libros + separadores en la misma página
+    } elseif ($clave) {
         $seccionActual = seccion_de_categoria($clave);
         $categoriaSola = $clave;
     } else {
@@ -40,6 +42,8 @@ if ($noExiste) {
 }
 
 $sec = $seccionActual !== '' ? SECCIONES[$seccionActual] : null;
+$padre = isset($sec['dentro']) ? $sec['dentro'] : null;   // Separadores vive dentro de Libros
+$hijas = array_keys(array_filter(SECCIONES, fn ($d) => ($d['dentro'] ?? null) === $seccionActual && $seccionActual !== ''));
 $cats = isset($categoriaSola) ? [$categoriaSola] : ($sec['cats'] ?? []);
 $listado = $sec !== null || $q !== '' || $noExiste;
 $productos = [];
@@ -87,14 +91,14 @@ $paginas = max(1, (int) ceil($total / $porPagina));
 
 /* ---------- SEO ---------- */
 if ($sec) {
-    $descripcion = count($cats) === 1
+    $descripcion = $sec['descripcion'] ?? (count($cats) === 1
         ? CATEGORIAS[$cats[0]]['descripcion']
-        : $sec['nombre'] . ' de Punto Bonito' . en_ciudad() . ': ' . implode(', ', array_map(fn ($c) => mb_strtolower(CATEGORIAS[$c]['nombre']), $cats)) . '. Aparta o compra por WhatsApp.';
+        : $sec['nombre'] . ' de Punto Bonito' . en_ciudad() . ': ' . implode(', ', array_map(fn ($c) => mb_strtolower(CATEGORIAS[$c]['nombre']), $cats)) . '. Aparta o compra por WhatsApp.');
     $titulo = $sec['nombre'] . en_ciudad() . ' · pide por WhatsApp | Punto Bonito';
     $canonical = seccion_url($seccionActual) . ($pagina > 1 ? '?pagina=' . $pagina : '');
 } else {
     $titulo = $listado ? $tituloLista . ' | Punto Bonito' : 'Punto Bonito | Bolsos, libros, tazas, termos y accesorios' . en_ciudad();
-    $descripcion = 'Tienda de bolsos, libros, tazas, termos, plumas, mandiles, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
+    $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, mandiles, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
     $canonical = '/';
 }
 // Las búsquedas no se indexan; una sección todavía vacía tampoco (Google la tomaría como página sin contenido).
@@ -107,7 +111,8 @@ if ($listado) {
             '@type' => 'BreadcrumbList',
             'itemListElement' => [
                 ['@type' => 'ListItem', 'position' => 1, 'name' => 'Inicio', 'item' => url('/')],
-                ['@type' => 'ListItem', 'position' => 2, 'name' => $sec['nombre'], 'item' => url(seccion_url($seccionActual))],
+                ...($padre ? [['@type' => 'ListItem', 'position' => 2, 'name' => SECCIONES[$padre]['nombre'], 'item' => url(seccion_url($padre))]] : []),
+                ['@type' => 'ListItem', 'position' => $padre ? 3 : 2, 'name' => $sec['nombre'], 'item' => url(seccion_url($seccionActual))],
             ],
         ];
     }
@@ -164,8 +169,11 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
  </section>
 <?php else: ?>
  <section class="lista">
-  <p class="migas"><a href="/">Inicio</a> › <?= e($tituloLista) ?></p>
+  <p class="migas"><a href="/">Inicio</a> › <?php if ($padre): ?><a href="<?= e(seccion_url($padre)) ?>"><?= e(SECCIONES[$padre]['nombre']) ?></a> › <?php endif; ?><?= e($tituloLista) ?></p>
   <h1><?= e($tituloLista) ?></h1>
+  <?php if ($hijas && $q === ''): ?>
+  <p class="ver-solo">Ver solo: <?php foreach ($hijas as $h): ?><a class="chip" href="<?= e(seccion_url($h)) ?>"><?= e(CATEGORIAS[SECCIONES[$h]['cats'][0]]['icono'] . ' ' . SECCIONES[$h]['nombre']) ?></a> <?php endforeach; ?></p>
+  <?php endif; ?>
   <?php if ($sugerida !== null): ?>
   <p class="quizas">Quizás buscabas <strong><?= e($sugerida) ?></strong>, así que te mostramos eso. <a href="/?<?= e(http_build_query(['q' => $q, 'q2' => 1])) ?>">Buscar “<?= e($q) ?>” como lo escribiste</a></p>
   <?php endif; ?>

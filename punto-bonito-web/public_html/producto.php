@@ -106,7 +106,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
 ?>
 <main class="wrap">
   <section class="lista">
-    <p class="migas"><a href="/">Inicio</a> › <a href="<?= e($urlSeccion) ?>"><?= e($nombreSeccion) ?></a> › <?= e($p['nombre']) ?></p>
+    <p class="migas"><a href="/">Inicio</a> › <?php if (isset(SECCIONES[$seccionActual]['dentro'])): $padre = SECCIONES[$seccionActual]['dentro']; ?><a href="<?= e(seccion_url($padre)) ?>"><?= e(SECCIONES[$padre]['nombre']) ?></a> › <?php endif; ?><a href="<?= e($urlSeccion) ?>"><?= e($nombreSeccion) ?></a> › <?= e($p['nombre']) ?></p>
     <div class="ficha">
       <figure class="ficha-foto">
         <img src="<?= e(foto_url($p)) ?>" width="<?= $fotoAncho ?>" height="<?= $fotoAlto ?>" alt="<?= e(texto_alt($p)) ?>" fetchpriority="high">

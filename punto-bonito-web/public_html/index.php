@@ -26,6 +26,9 @@ if (isset($_GET['seccion'])) {
     } else {
         $noExiste = true;
     }
+} elseif (($_GET['categoria'] ?? '') === 'mandiles') {
+    header('Location: /categoria/perfumes', true, 301);   // Mandiles se cambió por Perfumes
+    exit;
 } elseif (isset($_GET['categoria'])) {
     $clave = categoria_por_slug((string) $_GET['categoria']);
     if ($clave && isset(SECCIONES[$_GET['categoria']]) && count(SECCIONES[$_GET['categoria']]['cats']) > 1) {
@@ -98,7 +101,7 @@ if ($sec) {
     $canonical = seccion_url($seccionActual) . ($pagina > 1 ? '?pagina=' . $pagina : '');
 } else {
     $titulo = $listado ? $tituloLista . ' | Punto Bonito' : 'Punto Bonito | Bolsos, libros, tazas, termos y accesorios' . en_ciudad();
-    $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, mandiles, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
+    $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, perfumes, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
     $canonical = '/';
 }
 // Las búsquedas no se indexan; una sección todavía vacía tampoco (Google la tomaría como página sin contenido).
@@ -131,7 +134,7 @@ $tarjetas = [
     ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
     ['tazas-y-termos', 'Tazas y termos', 'boni-tazas.webp', 'Ver colección'],
     ['plumas', 'Plumas', 'boni-plumas.webp', 'Ver colección'],
-    ['mandiles', 'Mandiles', 'boni-mandiles.webp', 'Ver colección'],
+    ['perfumes', 'Perfumes', 'boni-perfumes.webp', 'Ver colección'],
 ];
 
 require APP_DIR . '/vistas/tienda-encabezado.php';

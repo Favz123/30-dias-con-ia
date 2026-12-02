@@ -85,7 +85,10 @@ const CATEGORIAS = [
               'descripcion' => 'Aretes bonitos y ligeros para todos los días y para ocasiones especiales, en muchos estilos y colores.'],
     'ESP' => ['slug' => 'espejos',       'nombre' => 'Espejos',       'singular' => 'Espejo',       'icono' => '🪞', 'color' => 'verde',
               'descripcion' => 'Espejos de bolsillo y de mano, decorados y prácticos para retocarte donde estés.'],
-    'MAN' => ['slug' => 'mandiles',      'nombre' => 'Mandiles',      'singular' => 'Mandil',       'icono' => '🧑‍🍳', 'color' => 'morado',
+    'PER' => ['slug' => 'perfumes',      'nombre' => 'Perfumes',      'singular' => 'Perfume',      'icono' => '🌸', 'color' => 'magenta',
+              'descripcion' => 'Perfumes y fragancias con aromas que enamoran, para usar todos los días o regalar en una ocasión especial.'],
+    // Mandiles se quitó de la tienda (2026-12): sus productos viejos siguen en el panel para moverlos o borrarlos.
+    'MAN' => ['slug' => 'mandiles',      'nombre' => 'Mandiles',      'singular' => 'Mandil',       'icono' => '🧑‍🍳', 'color' => 'morado', 'oculta' => true,
               'descripcion' => 'Mandiles de cocina bonitos y resistentes, para cocinar, hornear o atender tu negocio con estilo.'],
 ];
 const ESTADOS = ['disponible' => 'Disponible', 'apartado' => 'Apartado', 'vendido' => 'Vendido'];
@@ -387,7 +390,7 @@ function limite_vendidas(): string
 }
 
 /** Condición SQL para productos visibles en el catálogo público (sin las categorías ocultas). */
-const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite) AND categoria NOT IN ('LAP')";
+const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite) AND categoria NOT IN ('LAP', 'MAN')";
 
 /** Categorías que se muestran (sin las 'oculta'). $incluir conserva una oculta, p. ej. la del producto que se edita. */
 function categorias_activas(?string $incluir = null): array
@@ -854,7 +857,7 @@ function jsonld_tienda(): array
             'caption' => 'Logo de Punto Bonito',
         ],
         'image' => [url('/assets/img/logo-512.png')],
-        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles. Aparta o compra por WhatsApp.',
+        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos y perfumes. Aparta o compra por WhatsApp.',
         'currenciesAccepted' => 'MXN',
         'areaServed' => 'MX',
         'hasOfferCatalog' => [
@@ -1780,7 +1783,7 @@ const SECCIONES = [
     'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
     'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
     'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
-    'mandiles'       => ['nombre' => 'Mandiles',       'cats' => ['MAN']],
+    'perfumes'       => ['nombre' => 'Perfumes',       'cats' => ['PER']],
     'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
     'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
     'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP']],

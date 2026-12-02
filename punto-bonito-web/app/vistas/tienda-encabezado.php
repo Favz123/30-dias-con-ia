@@ -20,7 +20,7 @@ $iconosMenu = [
     'tazas'    => '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>',
     'termos'   => '<rect x="8" y="6" width="8" height="15" rx="2"/><path d="M9 3h6v3H9z"/>',
     'plumas'   => '<path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="m14 6 2-2 2 2-2 2"/>',
-    'mandiles' => '<path d="M8 3c0 2 1.5 3 4 3s4-1 4-3"/><path d="M6 8h12l-1 13H7z"/><path d="M9 13h6"/>',
+    'perfumes' => '<path d="M10 3h4v3h-4z"/><path d="M9 6h6l1 3H8z"/><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M12 13v4"/>',
 ];
 $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActual]['menu']);
 ?><!DOCTYPE html>

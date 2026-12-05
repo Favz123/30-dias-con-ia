@@ -216,3 +216,8 @@ input.qty{max-width:9em}
 .inv-cifras .pos dd{color:var(--ok)}
 .inv-cifras .neg dd{color:var(--bad)}
 .inv-falta{margin:0;padding:8px 10px;border-top:1px solid var(--lila-100);font-size:.85rem;color:var(--muted)}
+
+/* Ajustes → Efecto de temporada */
+.efectos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0 14px}
+.efectos label{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid #e4d6ee;border-radius:12px;cursor:pointer;font-weight:600}
+.efectos label:has(input:checked){border-color:#6b2fa0;background:#f3e6fb}

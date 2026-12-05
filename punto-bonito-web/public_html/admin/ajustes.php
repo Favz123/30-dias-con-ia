@@ -93,6 +93,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         guardar_ajuste('carrito', $publico ? 'publico' : '');
         aviso($publico ? '🛒 Listo: el carrito ya lo ven todas tus clientas.' : 'El carrito quedó oculto: solo tú lo ves (vista previa).');
         redirigir('/admin/ajustes.php');
+    } elseif ($accion === 'efecto') {
+        $elegido = (string) ($_POST['efecto'] ?? '');
+        $elegido = isset(EFECTOS[$elegido]) ? $elegido : 'apagado';
+        guardar_ajuste('efecto', $elegido);
+        aviso($elegido === 'apagado' ? 'Los efectos quedaron apagados.' : 'Listo: ya está puesto el efecto ' . EFECTOS[$elegido] . '.');
+        redirigir('/admin/ajustes.php');
     } elseif ($accion === 'analytics') {
         $ga = strtoupper(preg_replace('/\s+/', '', (string) ($_POST['ga_id'] ?? '')));
         if ($ga !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga)) {
@@ -167,6 +173,20 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <input type="hidden" name="carrito" value="publico">
     <button class="btn primary block" type="submit">Mostrar el carrito a todas</button>
   <?php endif; ?>
+</form>
+
+<form class="panel" method="post">
+  <?= csrf_campo() ?>
+  <input type="hidden" name="accion" value="efecto">
+  <h2>✨ Efecto de temporada</h2>
+  <p class="hint">Figuritas que caen suavemente sobre tu tienda. No tapan botones. Elige una para cada temporada o apágalas.</p>
+  <?php $efectoAhora = efecto_actual(); ?>
+  <div class="efectos">
+    <?php foreach (EFECTOS + ['apagado' => '🚫 Apagado'] as $clave => $nombre): ?>
+    <label><input type="radio" name="efecto" value="<?= e($clave) ?>"<?= ($clave === $efectoAhora || ($clave === 'apagado' && $efectoAhora === '')) ? ' checked' : '' ?>> <?= e($nombre) ?></label>
+    <?php endforeach; ?>
+  </div>
+  <button class="btn primary block" type="submit">Guardar efecto</button>
 </form>
 
 <form class="panel" method="post" autocomplete="off">

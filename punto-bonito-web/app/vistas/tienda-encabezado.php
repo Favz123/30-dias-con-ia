@@ -12,7 +12,7 @@ $avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (a
 $verCarrito = carrito_visible();
 $avisoCarrito = $verCarrito && ajuste('carrito') !== 'publico';
 $q = $q ?? '';
-$v = '?v=13';
+$v = '?v=14';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',

@@ -1584,6 +1584,26 @@ function mp_buscar_pagos_recientes(int $dias = 7): int
 const CARRITO_MAX = 30;
 
 /** ¿Se muestra el carrito? A todas si la dueña lo activó en Ajustes; si no, solo a ella (vista previa). */
+/** Efectos de temporada que caen sobre la tienda (Panel → Ajustes). Uno a la vez. */
+const EFECTOS = [
+    'nieve'     => '❄️ Nieve (Navidad)',
+    'dorado'    => '✨ Confeti dorado (Año Nuevo)',
+    'corazones' => '💖 Corazones (San Valentín)',
+    'treboles'  => '☘️ Tréboles (San Patricio)',
+    'ajolotes'  => '🩷 Ajolotes rosas',
+    'burbujas'  => '🫧 Burbujas de colores',
+    'confeti'   => '🎉 Confeti de colores',
+    'hojas'     => '🍂 Hojas de otoño',
+    'calabazas' => '🎃 Calabazas (Halloween)',
+];
+
+/** Efecto que se muestra ahora ('' = apagado). Sin elegir, sale la nieve. */
+function efecto_actual(): string
+{
+    $e = ajuste('efecto') ?? 'nieve';
+    return isset(EFECTOS[$e]) ? $e : '';
+}
+
 function carrito_visible(): bool
 {
     return ajuste('carrito') === 'publico' || mp_ve_admin();

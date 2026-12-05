@@ -12,7 +12,7 @@ $avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (a
 $verCarrito = carrito_visible();
 $avisoCarrito = $verCarrito && ajuste('carrito') !== 'publico';
 $q = $q ?? '';
-$v = '?v=12';
+$v = '?v=13';
 $ext = 'target="_blank" rel="noopener"';
 $iconosMenu = [
     'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
@@ -21,6 +21,7 @@ $iconosMenu = [
     'termos'   => '<rect x="8" y="6" width="8" height="15" rx="2"/><path d="M9 3h6v3H9z"/>',
     'plumas'   => '<path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="m14 6 2-2 2 2-2 2"/>',
     'perfumes' => '<path d="M10 3h4v3h-4z"/><path d="M9 6h6l1 3H8z"/><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M12 13v4"/>',
+    'kits-festivos' => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C10 4 6 4 7 7s5 1 5 1 4 2 5-1-3-3-5 1"/>',
 ];
 $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActual]['menu']);
 ?><!DOCTYPE html>

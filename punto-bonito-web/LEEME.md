@@ -52,7 +52,7 @@ En el panel, **📊 Inventario y ganancias** (`/admin/inventario.php`) muestra c
 
 En **Subir varios productos**, si el archivo se llama `Bolso tejido rosa - 350.jpg`, se llenan solos la categoría (por la palabra “bolso”), el color, el nombre y el precio. También sirve la clave al inicio: `BOL - Bolso tejido rosa - 350.jpg`. Para varias piezas iguales agrega `x3` o `3pz`: `Taza corazón - 120 x3.jpg`.
 
-Claves: BOL Bolsos · MON Monederos · CAR Carteras · COS Cosmetiqueras · LIB Libros · TAZ Tazas · TER Termos · VAS Vasos · LLA Llaveros · PLU Plumas · ARE Aretes · ESP Espejos · MAN Mandiles. (LAP Lapiceras está oculta: ya no sale en la tienda; sus productos viejos se pueden cambiar de categoría desde el panel.)
+Claves: BOL Bolsos · MON Monederos · CAR Carteras · COS Cosmetiqueras · LIB Libros · TAZ Tazas · TER Termos · VAS Vasos · LLA Llaveros · PLU Plumas · ARE Aretes · ESP Espejos · PER Perfumes · KIT Kits Festivos. (LAP Lapiceras está oculta: ya no sale en la tienda; sus productos viejos se pueden cambiar de categoría desde el panel.)
 
 ## Probar en tu computadora
 

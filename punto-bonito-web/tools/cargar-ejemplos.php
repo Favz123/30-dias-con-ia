@@ -21,6 +21,7 @@ $productos = [
     ['Termo negro 500 ml', 'Negro', 'TER', 260, 'Térmico', 'Foto de prueba.', 'polo-nike-negra-xg.webp'],
     ['Aretes coral', 'Naranja', 'ARE', 90, 'Edición limitada', 'Foto de prueba.', 'short-nike-negro-coral-g.webp'],
     ['Perfume floral rosa', 'Rosa', 'PER', 180, '', 'Foto de prueba.', 'biker-nike-negro-ch.webp'],
+    ['Kit navideño taza y termo', 'Rojo', 'KIT', 390, 'Listo para regalar', 'Foto de prueba.', 'top-nike-pro-rosa-ch.webp'],
     // Repetido a propósito: aparece en "Posibles repetidos" del panel para probar "Unir".
     ['Taza floral', 'Floral', 'TAZ', 140, 'Personalizable', 'Foto de prueba (repetida).', 'top-nike-pro-rosa-ch.webp'],
 ];

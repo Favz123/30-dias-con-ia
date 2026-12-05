@@ -87,6 +87,8 @@ const CATEGORIAS = [
               'descripcion' => 'Espejos de bolsillo y de mano, decorados y prácticos para retocarte donde estés.'],
     'PER' => ['slug' => 'perfumes',      'nombre' => 'Perfumes',      'singular' => 'Perfume',      'icono' => '🌸', 'color' => 'magenta',
               'descripcion' => 'Perfumes y fragancias con aromas que enamoran, para usar todos los días o regalar en una ocasión especial.'],
+    'KIT' => ['slug' => 'kits-festivos', 'nombre' => 'Kits Festivos', 'singular' => 'Kit festivo',  'icono' => '🎁', 'color' => 'vino',
+              'descripcion' => 'Kits navideños y festivos listos para regalar: combinaciones bonitas de tazas, termos, bolsos, libros y más. Aparta o compra por WhatsApp.'],
     // Mandiles se quitó de la tienda (2026-12): sus productos viejos siguen en el panel para moverlos o borrarlos.
     'MAN' => ['slug' => 'mandiles',      'nombre' => 'Mandiles',      'singular' => 'Mandil',       'icono' => '🧑‍🍳', 'color' => 'morado', 'oculta' => true,
               'descripcion' => 'Mandiles de cocina bonitos y resistentes, para cocinar, hornear o atender tu negocio con estilo.'],
@@ -857,7 +859,7 @@ function jsonld_tienda(): array
             'caption' => 'Logo de Punto Bonito',
         ],
         'image' => [url('/assets/img/logo-512.png')],
-        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos y perfumes. Aparta o compra por WhatsApp.',
+        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos, perfumes y kits festivos. Aparta o compra por WhatsApp.',
         'currenciesAccepted' => 'MXN',
         'areaServed' => 'MX',
         'hasOfferCatalog' => [
@@ -1800,6 +1802,7 @@ const SECCIONES = [
     'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
     'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
     'perfumes'       => ['nombre' => 'Perfumes',       'cats' => ['PER']],
+    'kits-festivos'  => ['nombre' => 'Kits Festivos',  'cats' => ['KIT']],
     'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
     'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
     'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP']],

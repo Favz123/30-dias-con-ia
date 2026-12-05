@@ -101,7 +101,7 @@ if ($sec) {
     $canonical = seccion_url($seccionActual) . ($pagina > 1 ? '?pagina=' . $pagina : '');
 } else {
     $titulo = $listado ? $tituloLista . ' | Punto Bonito' : 'Punto Bonito | Bolsos, libros, tazas, termos y accesorios' . en_ciudad();
-    $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, perfumes, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
+    $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, perfumes, kits festivos, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
     $canonical = '/';
 }
 // Las búsquedas no se indexan; una sección todavía vacía tampoco (Google la tomaría como página sin contenido).
@@ -129,6 +129,7 @@ if ($listado) {
 $wa = fn (string $m) => e(whatsapp_link($m));
 $ext = 'target="_blank" rel="noopener"';
 $tarjetas = [
+    ['kits-festivos', 'Kits Festivos', 'boni-kits.webp', 'Ver kits'],
     ['bolsos', 'Bolsos', 'boni-bolsos.webp', 'Ver colección'],
     ['accesorios', 'Accesorios', 'boni-accesorios.webp', 'Ver colección'],
     ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
@@ -142,7 +143,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
 
 <?php if (!$listado): ?>
 <div class="hero">
- <img src="/assets/img/portada/banner-1735.webp" srcset="/assets/img/portada/banner-1080.webp 1080w, /assets/img/portada/banner-1735.webp 1735w" sizes="100vw" width="1735" height="527" alt="Boni de Punto Bonito: tu regalo bonito a solo unos clics de distancia. Bolsos, tazas, termos, llaveros y libros" fetchpriority="high">
+ <img src="/assets/img/portada/navidad-1735.webp" srcset="/assets/img/portada/navidad-1080.webp 1080w, /assets/img/portada/navidad-1735.webp 1735w" sizes="100vw" width="1735" height="906" alt="Boni con gorro navideño junto a un bolso, una taza, un termo y libros con moño rojo: el regalo más bonito, solo aquí, en Punto Bonito" fetchpriority="high">
 </div>
 <?php endif; ?>
 
@@ -151,6 +152,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
  <h1 class="sr-only">Punto Bonito: bolsos, libros, tazas, termos y accesorios</h1>
  <section class="carr" aria-label="Anuncios">
   <div class="pista" id="pista" tabindex="0">
+   <div class="slide s6"><img src="/assets/img/portada/kits-360.webp" srcset="/assets/img/portada/kits-360.webp 360w, /assets/img/portada/kits-640.webp 640w" sizes="(max-width:600px) 46vw, 270px" width="360" height="344" alt="Boni con gorro de Santa cargando regalos navideños"><div><h2>¡Ya contamos con kits navideños!</h2><p>Regalos bonitos, listos para entregar esta Navidad.</p><a class="btn" href="<?= e(seccion_url('kits-festivos')) ?>">Ver kits festivos</a></div></div>
    <div class="slide s5"><img src="/assets/img/portada/envios-360.webp" srcset="/assets/img/portada/envios-360.webp 360w, /assets/img/portada/envios-640.webp 640w" sizes="(max-width:600px) 52vw, 260px" width="360" height="383" alt="Boni en su motoneta entregando un regalo por las calles de Campeche. Ya contamos con envíos a domicilio en Campeche por medio de Mandaditos"><div><h2>¡Envíos a domicilio!</h2><p>Ya te llevamos tu pedido en Campeche por medio de Mandaditos.</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 🛵 Quiero un envío a domicilio con Mandaditos.') ?>" <?= $ext ?>>Pedir envío</a></div></div>
    <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
    <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
@@ -166,7 +168,7 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
   <h2>Descubre nuestras secciones</h2>
   <div class="tarjetas">
    <?php foreach ($tarjetas as $i => [$s, $nombre, $img, $boton]): ?>
-   <a class="tj t<?= $i + 1 ?>" href="<?= e(seccion_url($s)) ?>"><img src="/assets/img/portada/<?= $img ?>" alt="" loading="lazy"><div><b><?= e($nombre) ?></b><span><?= $boton ?></span></div></a>
+   <a class="tj <?= $s === 'kits-festivos' ? 'tk' : 't' . $i ?>" href="<?= e(seccion_url($s)) ?>"><img src="/assets/img/portada/<?= $img ?>" alt="" loading="lazy"><div><b><?= e($nombre) ?></b><span><?= $boton ?></span></div></a>
    <?php endforeach; ?>
   </div>
  </section>

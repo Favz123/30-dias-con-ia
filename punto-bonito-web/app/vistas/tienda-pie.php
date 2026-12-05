@@ -31,5 +31,6 @@ $clasesRedes = ['tiktok' => 'b-tt', 'facebook' => 'b-fb', 'instagram' => 'b-ig']
  © <?= date('Y') ?> Punto Bonito · Sitio por <a href="https://favzstudio.com" <?= $ext ?>>favzstudio.com</a>
 </footer>
 <script src="/assets/js/tienda.js<?= $v ?? '' ?>" defer></script>
+<?php if (ajuste('nieve') !== 'no'): ?><script src="/assets/js/nieve.js<?= $v ?? '' ?>" defer></script><?php endif; ?>
 </body>
 </html>

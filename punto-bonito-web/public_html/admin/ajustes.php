@@ -93,10 +93,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         guardar_ajuste('carrito', $publico ? 'publico' : '');
         aviso($publico ? '🛒 Listo: el carrito ya lo ven todas tus clientas.' : 'El carrito quedó oculto: solo tú lo ves (vista previa).');
         redirigir('/admin/ajustes.php');
-    } elseif ($accion === 'nieve') {
-        $prender = ($_POST['nieve'] ?? '') === 'si';
-        guardar_ajuste('nieve', $prender ? '' : 'no');
-        aviso($prender ? '❄️ Listo: la nieve ya cae en tu tienda.' : 'La nieve quedó apagada.');
+    } elseif ($accion === 'efecto') {
+        $elegido = (string) ($_POST['efecto'] ?? '');
+        $elegido = isset(EFECTOS[$elegido]) ? $elegido : 'apagado';
+        guardar_ajuste('efecto', $elegido);
+        aviso($elegido === 'apagado' ? 'Los efectos quedaron apagados.' : 'Listo: ya está puesto el efecto ' . EFECTOS[$elegido] . '.');
         redirigir('/admin/ajustes.php');
     } elseif ($accion === 'analytics') {
         $ga = strtoupper(preg_replace('/\s+/', '', (string) ($_POST['ga_id'] ?? '')));
@@ -176,17 +177,16 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 
 <form class="panel" method="post">
   <?= csrf_campo() ?>
-  <input type="hidden" name="accion" value="nieve">
-  <h2>❄️ Nieve navideña</h2>
-  <?php if (ajuste('nieve') !== 'no'): ?>
-    <p class="hint">✅ <b>Encendida.</b> Caen copos de nieve suaves sobre tu tienda. No tapan botones. Apágala cuando terminen las fiestas.</p>
-    <input type="hidden" name="nieve" value="no">
-    <button class="btn block" type="submit">Apagar la nieve</button>
-  <?php else: ?>
-    <p class="hint">Apagada. Enciéndela para que caigan copos de nieve sobre tu tienda.</p>
-    <input type="hidden" name="nieve" value="si">
-    <button class="btn primary block" type="submit">Encender la nieve</button>
-  <?php endif; ?>
+  <input type="hidden" name="accion" value="efecto">
+  <h2>✨ Efecto de temporada</h2>
+  <p class="hint">Figuritas que caen suavemente sobre tu tienda. No tapan botones. Elige una para cada temporada o apágalas.</p>
+  <?php $efectoAhora = efecto_actual(); ?>
+  <div class="efectos">
+    <?php foreach (EFECTOS + ['apagado' => '🚫 Apagado'] as $clave => $nombre): ?>
+    <label><input type="radio" name="efecto" value="<?= e($clave) ?>"<?= ($clave === $efectoAhora || ($clave === 'apagado' && $efectoAhora === '')) ? ' checked' : '' ?>> <?= e($nombre) ?></label>
+    <?php endforeach; ?>
+  </div>
+  <button class="btn primary block" type="submit">Guardar efecto</button>
 </form>
 
 <form class="panel" method="post" autocomplete="off">

@@ -1283,6 +1283,22 @@ function mp_configurado(): bool
     return !mp_modo_prueba() || mp_ve_admin();
 }
 
+/* ---------- Google Analytics (GA4) ----------
+ * Se activa cuando en el panel (Ajustes) se pega el ID de medición (G-XXXXXXX).
+ * /ga.php carga Google Analytics y cuenta los clics a WhatsApp, al carrito y a Mercado Pago.
+ * Las visitas de quien tiene abierto el panel no se cuentan, para no inflar las estadísticas.
+ */
+function ga_id(): ?string
+{
+    $id = strtoupper(trim((string) ajuste('ga_id')));
+    return preg_match('/^G-[A-Z0-9]{4,20}$/', $id) ? $id : null;
+}
+
+function ga_activo(): bool
+{
+    return ga_id() !== null && !mp_ve_admin();
+}
+
 /** ¿Está conectado Mercado Pago con credenciales de prueba? */
 function mp_modo_prueba(): bool
 {

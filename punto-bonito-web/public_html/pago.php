@@ -27,7 +27,7 @@ $canonical = '/';
 $noindex = true;
 require APP_DIR . '/vistas/tienda-encabezado.php';
 ?>
-<main class="wrap">
+<main class="wrap"<?php if ($pago && $estado === 'approved'): ?> data-ga-compra="<?= e($pagoId) ?>" data-ga-monto="<?= e((string) (float) $pago['monto']) ?>" data-ga-producto="<?= e((string) $pago['codigo']) ?>" data-ga-nombre="<?= e($p ? $p['nombre'] : 'Pedido del carrito') ?>"<?php endif; ?>>
   <section class="lista">
     <div class="vacio"<?= $estado === 'approved' && ($pago['codigo'] ?? '') === 'VARIOS' ? ' data-vaciar-carrito' : '' ?>>
       <strong style="font-size:22px"><?= e($h1) ?></strong>

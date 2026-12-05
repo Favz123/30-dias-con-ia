@@ -73,6 +73,9 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/tienda.css<?= $v ?>">
+<?php if (ga_activo()): ?>
+<script src="/ga.php" async></script>
+<?php endif; ?>
 <?php foreach (($jsonld ?? []) as $bloque): ?>
 <script type="application/ld+json"><?= json_encode($bloque, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>

@@ -18,6 +18,7 @@ Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libro
 | --- | --- |
 | El número de WhatsApp (hoy 981 361 9343) | Panel → **⚙️ Ajustes** (o `WHATSAPP_TIENDA` en `app/bootstrap.php`) |
 | Pago en línea con Mercado Pago | Panel → **⚙️ Ajustes**: pega ahí tu Access Token (nunca por chat ni correo). Los pagos se ven en **💳 Pagos en línea** |
+| Estadísticas (Google Analytics) | Panel → **⚙️ Ajustes** → pega el **ID de medición** `G-…`. Cuenta visitas en todas las páginas (también `enlaces.html`) y los eventos `clic_whatsapp`, `agregar_al_carrito`, `clic_pagar_en_linea`, `ir_a_mercado_pago`, `purchase`, `clic_redes` y `clic_como_llegar`. No cuenta a quien tiene el panel abierto |
 | Menú, secciones, dirección y redes | `app/bootstrap.php` → `SECCIONES`, `TIENDA_DIRECCION`, `TIENDA_REDES` |
 | Instagram, Facebook, ciudad o dirección | `app/config.php` → `instagram`, `facebook`, `ciudad`, `estado`, `direccion` |
 | La descripción de cada categoría (sale en la página y en Google) | `app/bootstrap.php` → `descripcion` dentro de `CATEGORIAS` |

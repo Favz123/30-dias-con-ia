@@ -93,6 +93,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         guardar_ajuste('carrito', $publico ? 'publico' : '');
         aviso($publico ? '🛒 Listo: el carrito ya lo ven todas tus clientas.' : 'El carrito quedó oculto: solo tú lo ves (vista previa).');
         redirigir('/admin/ajustes.php');
+    } elseif ($accion === 'analytics') {
+        $ga = strtoupper(preg_replace('/\s+/', '', (string) ($_POST['ga_id'] ?? '')));
+        if ($ga !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $ga)) {
+            $errores['ga'] = 'Ese no parece un ID de medición. Empieza con G- y sigue con letras y números, por ejemplo G-AB12CD34EF.';
+        } else {
+            guardar_ajuste('ga_id', $ga);
+            aviso($ga !== '' ? "📊 Listo: Google Analytics ($ga) ya cuenta las visitas de la tienda." : 'Google Analytics quedó apagado.');
+            redirigir('/admin/ajustes.php');
+        }
     } elseif ($accion === 'mp_quitar') {
         guardar_ajuste('mp_access_token', '');
         guardar_ajuste('mp_modo', '');
@@ -158,6 +167,29 @@ require APP_DIR . '/vistas/admin-encabezado.php';
     <input type="hidden" name="carrito" value="publico">
     <button class="btn primary block" type="submit">Mostrar el carrito a todas</button>
   <?php endif; ?>
+</form>
+
+<form class="panel" method="post" autocomplete="off">
+  <?= csrf_campo() ?>
+  <input type="hidden" name="accion" value="analytics">
+  <h2>📊 Estadísticas con Google Analytics</h2>
+  <?php if (ga_id()): ?>
+    <p class="hint">✅ <b>Activado</b> con <b><?= e(ga_id()) ?></b>. Mira tus visitas en <a href="https://analytics.google.com/" target="_blank" rel="noopener">analytics.google.com</a> (Informes). Tus propias visitas, con el panel abierto en este navegador, no se cuentan.</p>
+  <?php else: ?>
+    <p class="hint">Para saber cuántas personas entran, de dónde vienen (Instagram, WhatsApp, Google) y qué productos ven:</p>
+    <ol class="hint">
+      <li>Entra a <a href="https://analytics.google.com/" target="_blank" rel="noopener">analytics.google.com</a> con tu cuenta de Google y toca <b>Empezar a medir</b>.</li>
+      <li>Nombre de la cuenta: <b>Punto Bonito</b>. Nombre de la propiedad: <b>puntobonito.store</b>, zona horaria México y moneda peso mexicano.</li>
+      <li>Cuando pregunte la plataforma, elige <b>Web</b>, escribe <b>puntobonito.store</b> y crea el flujo.</li>
+      <li>Copia el <b>ID de medición</b> (empieza con <b>G-</b>) y pégalo aquí abajo. No hace falta copiar ningún código.</li>
+    </ol>
+  <?php endif; ?>
+  <?php if (!empty($errores['ga'])): ?><div class="error"><p><?= e($errores['ga']) ?></p></div><?php endif; ?>
+  <label>ID de medición
+    <input name="ga_id" value="<?= e((string) ajuste('ga_id')) ?>" placeholder="G-AB12CD34EF" autocapitalize="characters" spellcheck="false">
+  </label>
+  <button class="btn primary block" type="submit"><?= ga_id() ? 'Guardar cambios' : 'Activar estadísticas' ?></button>
+  <?php if (ga_id()): ?><p class="hint" style="margin-top:8px">Para apagarlo, borra el ID y guarda.</p><?php endif; ?>
 </form>
 
 <section class="panel">

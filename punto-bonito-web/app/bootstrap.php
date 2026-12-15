@@ -18,6 +18,9 @@ $GLOBALS['CFG'] = require $rutaConfig;
 /** WhatsApp de la tienda (52 + 10 dígitos). Se puede cambiar desde el panel: /admin/ajustes.php */
 const WHATSAPP_TIENDA = '529813619343';
 
+/** Código de verificación del dominio en Meta Business Suite (etiqueta facebook-domain-verification). */
+const FACEBOOK_VERIFICACION = 'guclzurx879iem7cqavm01x4oku8pa';
+
 function cfg(string $clave, $defecto = null)
 {
     // Lo que se cambia desde el panel (Ajustes) manda sobre config.php.

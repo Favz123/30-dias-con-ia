@@ -17,6 +17,9 @@ ErrorDocument 404 /producto.php
   RewriteRule ^seccion/([a-z-]+)/?$ index.php?seccion=$1 [L,QSA]
   RewriteRule ^producto/([A-Za-z]{1,3}-[0-9]+)/?$ producto.php?c=$1 [L,QSA]
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
+  # Hoja de productos para el catálogo de Facebook e Instagram, y sus fotos en JPG
+  RewriteRule ^catalogo-facebook\.csv$ catalogo-facebook.php [L,QSA]
+  RewriteRule ^catalogo-facebook/foto/([A-Za-z]{1,3}-[0-9]+)\.jpg$ catalogo-facebook-foto.php?c=$1 [L]
 </IfModule>
 
 # Archivos ocultos (.git, .env, etc.) no accesibles

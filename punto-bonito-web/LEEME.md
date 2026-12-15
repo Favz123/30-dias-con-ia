@@ -26,6 +26,7 @@ Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libro
 | Los textos de los mensajes de WhatsApp | `app/bootstrap.php` → `mensaje_producto()` |
 | Preguntas frecuentes | `app/bootstrap.php` → `preguntas_frecuentes()` |
 | Productos, fotos, precios y estados | Panel `/admin`, sin tocar código |
+| Catálogo de Facebook e Instagram | Panel → **🛍️ Catálogo de Facebook**: la hoja sale sola en `https://puntobonito.store/catalogo-facebook.csv` (pégala en Commerce Manager como fuente de datos con actualización diaria). Sólo entran productos con foto y precio; lo apartado sale como agotado |
 
 > Las preguntas frecuentes son generales (no dan montos ni plazos). Conviene ajustarlas a las reglas reales de la tienda.
 

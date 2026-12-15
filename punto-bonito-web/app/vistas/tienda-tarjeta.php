@@ -5,7 +5,7 @@
  */
 $cp = CATEGORIAS[$p['categoria']];
 $h = 'h' . ($nivelTitulo ?? 2);
-$waP = fn (string $tipo) => e(whatsapp_link(mensaje_producto($p, $tipo)));
+$waP = fn (string $tipo) => e(whatsapp_producto($p, $tipo));
 $pagable = mp_configurado() && $p['estado'] === 'disponible' && $p['precio'] !== null && piezas_libres($p) > 0;
 ?>
    <article class="prod">

@@ -75,7 +75,7 @@ const CATEGORIAS = [
               'descripcion' => 'Tazas decorativas y personalizables para tu café o té, y para regalar en cumpleaños y fechas especiales.'],
     'TER' => ['slug' => 'termos',        'nombre' => 'Termos',        'singular' => 'Termo',        'icono' => '🧴', 'color' => 'amarillo',
               'descripcion' => 'Termos para mantener tus bebidas frías o calientes, en colores y diseños bonitos para llevar a todas partes.'],
-    'VAS' => ['slug' => 'vasos',         'nombre' => 'Vasos',         'singular' => 'Vaso',         'icono' => '🥤', 'color' => 'vino',
+    'VAS' => ['slug' => 'vasos',         'nombre' => 'Vasos',         'singular' => 'Vaso',         'icono' => '🥤', 'color' => 'vino', 'oculta' => true,
               'descripcion' => 'Vasos con tapa y popote, reutilizables y llenos de color, para tus bebidas de todos los días.'],
     'LLA' => ['slug' => 'llaveros',      'nombre' => 'Llaveros',      'singular' => 'Llavero',      'icono' => '🔑', 'color' => 'magenta',
               'descripcion' => 'Llaveros bonitos y originales para tus llaves, tu bolso o tu mochila. Un detalle perfecto para regalar.'],
@@ -83,7 +83,7 @@ const CATEGORIAS = [
               'descripcion' => 'Plumas y bolígrafos decorativos para escribir con estilo, tomar apuntes o regalar.'],
     'ARE' => ['slug' => 'aretes',        'nombre' => 'Aretes',        'singular' => 'Aretes',       'icono' => '💎', 'color' => 'naranja',
               'descripcion' => 'Aretes bonitos y ligeros para todos los días y para ocasiones especiales, en muchos estilos y colores.'],
-    'ESP' => ['slug' => 'espejos',       'nombre' => 'Espejos',       'singular' => 'Espejo',       'icono' => '🪞', 'color' => 'verde',
+    'ESP' => ['slug' => 'espejos',       'nombre' => 'Espejos',       'singular' => 'Espejo',       'icono' => '🪞', 'color' => 'verde', 'oculta' => true,
               'descripcion' => 'Espejos de bolsillo y de mano, decorados y prácticos para retocarte donde estés.'],
     'PER' => ['slug' => 'perfumes',      'nombre' => 'Perfumes',      'singular' => 'Perfume',      'icono' => '🌸', 'color' => 'magenta',
               'descripcion' => 'Perfumes y fragancias con aromas que enamoran, para usar todos los días o regalar en una ocasión especial.'],
@@ -372,6 +372,12 @@ function agregar_columnas(PDO $pdo, string $driver): void
             ? 'ALTER TABLE pagos ADD COLUMN pedido_id INTEGER NULL'
             : 'ALTER TABLE pagos ADD COLUMN pedido_id INT UNSIGNED NULL AFTER pago_id');
     }
+    // Enlace del artículo en el catálogo de WhatsApp (https://wa.me/p/…). Si lo tiene, Comprar y Más info lo abren.
+    if (!in_array('whatsapp_catalogo', $columnas, true)) {
+        $pdo->exec($driver === 'sqlite'
+            ? "ALTER TABLE productos ADD COLUMN whatsapp_catalogo TEXT NOT NULL DEFAULT ''"
+            : "ALTER TABLE productos ADD COLUMN whatsapp_catalogo VARCHAR(255) NOT NULL DEFAULT ''");
+    }
     // Costo de compra por pieza (sólo se ve en el panel).
     if (!in_array('costo', $columnas, true)) {
         $pdo->exec($driver === 'sqlite'
@@ -392,7 +398,7 @@ function limite_vendidas(): string
 }
 
 /** Condición SQL para productos visibles en el catálogo público (sin las categorías ocultas). */
-const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite) AND categoria NOT IN ('LAP', 'MAN')";
+const SQL_VISIBLE = "(estado <> 'vendido' OR vendido_en >= :limite) AND categoria NOT IN ('LAP', 'MAN', 'VAS', 'ESP')";
 
 /** Categorías que se muestran (sin las 'oculta'). $incluir conserva una oculta, p. ej. la del producto que se edita. */
 function categorias_activas(?string $incluir = null): array
@@ -428,6 +434,26 @@ function producto_url(array $p, bool $absoluta = false): string
 {
     $ruta = '/producto/' . $p['codigo'];
     return $absoluta ? url($ruta) : $ruta;
+}
+
+/** ¿Es un enlace de WhatsApp de verdad? (wa.me o whatsapp.com, por https). */
+function enlace_catalogo_valido(string $enlace): bool
+{
+    return strlen($enlace) <= 255
+        && (bool) preg_match('#^https://(wa\.me|(api\.|www\.)?whatsapp\.com)/[^\s<>"]+$#', $enlace);
+}
+
+/**
+ * Enlace de un botón de WhatsApp de un producto. Si el producto tiene su artículo en el catálogo de WhatsApp,
+ * Comprar y Más info abren ese artículo; Apartar sigue mandando el mensaje ya escrito.
+ */
+function whatsapp_producto(array $p, string $tipo, int $piezas = 1): string
+{
+    $catalogo = (string) ($p['whatsapp_catalogo'] ?? '');
+    if ($tipo !== 'apartar' && $catalogo !== '' && enlace_catalogo_valido($catalogo)) {
+        return $catalogo;
+    }
+    return whatsapp_link(mensaje_producto($p, $tipo, $piezas));
 }
 
 function whatsapp_link(string $mensaje): string
@@ -859,7 +885,7 @@ function jsonld_tienda(): array
             'caption' => 'Logo de Punto Bonito',
         ],
         'image' => [url('/assets/img/logo-512.png')],
-        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, vasos, llaveros, plumas, aretes, espejos, perfumes y kits festivos. Aparta o compra por WhatsApp.',
+        'description' => 'Bolsos, monederos, carteras, cosmetiqueras, libros, separadores, tazas, termos, llaveros, plumas, aretes, perfumes y kits festivos. Aparta o compra por WhatsApp.',
         'currenciesAccepted' => 'MXN',
         'areaServed' => 'MX',
         'hasOfferCatalog' => [
@@ -1042,7 +1068,7 @@ function producto_visible(array $p): bool
 }
 
 /* ---------- Alta y validación de productos (formulario y carga masiva) ---------- */
-const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'costo', 'cantidad', 'vendidas', 'detalle', 'descripcion'];
+const CAMPOS_PRODUCTO = ['nombre', 'color', 'categoria', 'precio', 'costo', 'cantidad', 'vendidas', 'detalle', 'descripcion', 'whatsapp_catalogo'];
 const CANTIDAD_MAXIMA = 999;
 
 function leer_campos_producto(array $src): array
@@ -1083,6 +1109,9 @@ function validar_producto(array $f): array
     if ($f['precio'] !== '' && (int) $f['precio'] > 1000000) {
         $errores[] = 'Revisa el precio.';
     }
+    if ($f['whatsapp_catalogo'] !== '' && !enlace_catalogo_valido($f['whatsapp_catalogo'])) {
+        $errores[] = 'El enlace del catálogo de WhatsApp debe empezar con https://wa.me/p/ (cópialo con “Compartir” desde el artículo en WhatsApp Business).';
+    }
     return $errores;
 }
 
@@ -1114,8 +1143,8 @@ function crear_producto(array $f, string $rutaFoto): string
     $ahora = ahora();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("INSERT INTO productos (nombre, color, categoria, precio, costo, cantidad, detalle, descripcion, foto, estado, creado_en, actualizado_en)
-            VALUES (:nombre, :color, :categoria, :precio, :costo, :cantidad, :detalle, :descripcion, '', 'disponible', :creado, :act)")->execute([
+        $pdo->prepare("INSERT INTO productos (nombre, color, categoria, precio, costo, cantidad, detalle, descripcion, whatsapp_catalogo, foto, estado, creado_en, actualizado_en)
+            VALUES (:nombre, :color, :categoria, :precio, :costo, :cantidad, :detalle, :descripcion, :wacat, '', 'disponible', :creado, :act)")->execute([
             ':nombre' => $f['nombre'],
             ':color' => $f['color'],
             ':categoria' => $f['categoria'],
@@ -1124,6 +1153,7 @@ function crear_producto(array $f, string $rutaFoto): string
             ':cantidad' => (int) $f['cantidad'],
             ':detalle' => $f['detalle'],
             ':descripcion' => $f['descripcion'],
+            ':wacat' => $f['whatsapp_catalogo'] ?? '',
             ':creado' => $ahora,
             ':act' => $ahora,
         ]);
@@ -1823,15 +1853,13 @@ const SECCIONES = [
     'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
     'perfumes'       => ['nombre' => 'Perfumes',       'cats' => ['PER']],
     'kits-festivos'  => ['nombre' => 'Kits Festivos',  'cats' => ['KIT']],
-    'vasos'          => ['nombre' => 'Vasos',          'cats' => ['VAS']],
-    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER', 'VAS']],
-    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE', 'ESP']],
+    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER']],
+    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE']],
     'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
     'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
     'carteras'       => ['nombre' => 'Carteras',       'cats' => ['CAR'], 'menu' => true],
     'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
     'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
-    'espejos'        => ['nombre' => 'Espejos',        'cats' => ['ESP'], 'menu' => true],
 ];
 
 function seccion_url(string $slug): string

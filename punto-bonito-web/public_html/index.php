@@ -13,6 +13,14 @@ $q      = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 60));
 $pagina = max(1, (int) ($_GET['pagina'] ?? 1));
 $porPagina = (int) cfg('por_pagina', 24);
 
+/** Categorías que se quitaron de la tienda y a dónde se manda a quien llegue a su dirección vieja (Google, enlaces guardados). */
+const CATEGORIAS_QUITADAS = [
+    'mandiles'  => '/categoria/perfumes',   // Mandiles se cambió por Perfumes
+    'vasos'     => '/seccion/tazas-y-termos',
+    'espejos'   => '/seccion/accesorios',
+    'lapiceras' => '/seccion/accesorios',
+];
+
 // ¿Qué sección se pidió?
 $seccionActual = '';
 $noExiste = false;
@@ -26,8 +34,8 @@ if (isset($_GET['seccion'])) {
     } else {
         $noExiste = true;
     }
-} elseif (($_GET['categoria'] ?? '') === 'mandiles') {
-    header('Location: /categoria/perfumes', true, 301);   // Mandiles se cambió por Perfumes
+} elseif (isset(CATEGORIAS_QUITADAS[$_GET['categoria'] ?? ''])) {
+    header('Location: ' . CATEGORIAS_QUITADAS[$_GET['categoria']], true, 301);   // secciones que ya no están en la tienda
     exit;
 } elseif (isset($_GET['categoria'])) {
     $clave = categoria_por_slug((string) $_GET['categoria']);

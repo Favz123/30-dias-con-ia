@@ -99,8 +99,8 @@ $similares = array_slice(array_values(array_filter($similares, fn ($s) => $s['id
 
 $libres = piezas_libres($p);
 $maxPiezas = $p['estado'] === 'disponible' ? min(10, $libres) : 1;
-$plantilla = fn (string $tipo) => $maxPiezas > 1 ? ' data-plantilla="' . e(whatsapp_link(mensaje_producto($p, $tipo, 0))) . '"' : '';
-$waP = fn (string $tipo) => e(whatsapp_link(mensaje_producto($p, $tipo)));
+$plantilla = fn (string $tipo) => $maxPiezas > 1 && whatsapp_producto($p, $tipo) !== $p['whatsapp_catalogo'] ? ' data-plantilla="' . e(whatsapp_link(mensaje_producto($p, $tipo, 0))) . '"' : '';
+$waP = fn (string $tipo) => e(whatsapp_producto($p, $tipo));
 $pagable = mp_configurado() && $p['estado'] === 'disponible' && $p['precio'] !== null && $libres > 0;
 $ext = 'target="_blank" rel="noopener"';
 

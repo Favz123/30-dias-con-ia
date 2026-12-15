@@ -35,5 +35,5 @@ foreach ($st as $fila) {
     echo '</url>', "\n";
 }
 // Página de enlaces (la del código QR "Escanéame").
-echo '<url><loc>', e(url('/enlaces.html')), '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>', "\n";
+echo '<url><loc>', e(url('/enlaces')), '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>', "\n";
 echo '</urlset>', "\n";

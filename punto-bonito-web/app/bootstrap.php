@@ -863,9 +863,11 @@ function preguntas_frecuentes(): array
         ['¿Puedo apartar un producto?',
             '<p><strong>Sí.</strong> Toca <strong>“Apartar”</strong> y escríbenos por WhatsApp. Te confirmamos el anticipo y el plazo para liquidar. Mientras esté apartado, el producto aparece con la etiqueta <em>Apartado</em>.</p>'],
         ['¿Qué métodos de pago aceptan?',
-            '<p>Pregúntanos por WhatsApp las formas de pago disponibles (efectivo, transferencia o depósito) y te damos los datos.</p>'],
+            '<p>' . (mp_configurado() ? 'Puedes pagar en línea con tarjeta por <strong>Mercado Pago</strong> (botón “Pagar en línea”). ' : '') . 'También puedes preguntarnos por WhatsApp las otras formas de pago y te damos los datos.</p>'],
         ['¿Hacen envíos?',
-            '<p>Escríbenos con tu código postal y te decimos las opciones de entrega y su costo.</p>'],
+            '<p><strong>Sí, en Campeche.</strong> Los envíos a domicilio los hace <strong>Mandaditos</strong>, una empresa de la ciudad, y el costo depende de la distancia. Escríbenos por WhatsApp tu dirección y te lo cotizamos. Si prefieres, recoge en la tienda.</p>'],
+        ['¿Cuál es su horario?',
+            '<p>' . e(horario_legible('. ')) . '. Domingo cerrado. Estamos en ' . e(TIENDA_DIRECCION . ', ' . TIENDA_COLONIA) . ', ' . e(TIENDA_REFERENCIAS) . '.</p>'],
         ['¿Los productos de las fotos son los que recibo?',
             '<p>Sí, las fotos son de nuestros productos. Si quieres ver otro ángulo, otro color o más detalles, toca <strong>“Más información”</strong> y te mandamos más fotos.</p>'],
     ];
@@ -899,10 +901,18 @@ function jsonld_tienda(): array
         ],
     ];
     $tienda['sameAs'] = array_values(TIENDA_REDES);
+    $tienda['priceRange'] = '$';
+    $tienda['openingHoursSpecification'] = array_map(fn ($f) => [
+        '@type' => 'OpeningHoursSpecification',
+        'dayOfWeek' => $f[0],
+        'opens' => $f[2],
+        'closes' => $f[3],
+    ], TIENDA_HORARIO);
     $tienda['hasMap'] = TIENDA_UBICACION;
     $tienda['address'] = array_filter([
         '@type' => 'PostalAddress',
-        'streetAddress' => TIENDA_DIRECCION,
+        'streetAddress' => TIENDA_DIRECCION . ', ' . TIENDA_COLONIA,
+        'postalCode' => TIENDA_CP,
         'addressLocality' => (string) (cfg('ciudad') ?: 'San Francisco de Campeche'),
         'addressRegion' => (string) (cfg('estado') ?: 'Campeche'),
         'addressCountry' => 'MX',
@@ -1886,6 +1896,24 @@ function seccion_de_categoria(string $clave): string
 const TIENDA_DIRECCION = 'Av. Luis Donaldo Colosio Murrieta 27';
 const TIENDA_REFERENCIAS = 'A un lado de Tortillerías Kilo y de En Busca de Closet, justo enfrente de Mimikal World';
 const TIENDA_UBICACION = 'https://share.google/JwAinq6QfcLP03lUG';
+const TIENDA_COLONIA = 'Col. San Arturo';
+const TIENDA_CP = '24035';
+/** Horario de la tienda: [días para Google, días como se leen, abre, cierra]. Domingo cerrado. */
+const TIENDA_HORARIO = [
+    [['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], 'Lunes a viernes', '11:00', '19:00'],
+    [['Saturday'], 'Sábados', '10:00', '18:00'],
+];
+
+/** "Lunes a viernes de 11 am a 7 pm · Sábados de 10 am a 6 pm" */
+function horario_legible(string $separador = ' · '): string
+{
+    $hora = function (string $h): string {
+        $n = (int) substr($h, 0, 2);
+        $m = substr($h, 3, 2);
+        return ($n % 12 ?: 12) . ($m !== '00' ? ':' . $m : '') . ($n < 12 ? ' am' : ' pm');
+    };
+    return implode($separador, array_map(fn ($f) => $f[1] . ' de ' . $hora($f[2]) . ' a ' . $hora($f[3]), TIENDA_HORARIO));
+}
 const TIENDA_REDES = [
     'tiktok'    => 'https://www.tiktok.com/@punto.bonito.campe',
     'facebook'  => 'https://www.facebook.com/share/1CQhB8N7kL/',

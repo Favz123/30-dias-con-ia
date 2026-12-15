@@ -165,11 +165,18 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
    <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
    <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
    <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('tazas-y-termos')) ?>">Ver ideas</a></div>
-   <div class="slide s4"><div><h2>Novedades cada semana</h2><p>Síguenos para enterarte primero de lo que llega.</p></div><a class="btn" href="/enlaces.html">Ver redes</a></div>
+   <div class="slide s4"><div><h2>Novedades cada semana</h2><p>Síguenos para enterarte primero de lo que llega.</p></div><a class="btn" href="/enlaces">Ver redes</a></div>
   </div>
   <button class="nav-c prev" id="prev" aria-label="Anuncio anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 6-6 6 6 6"/></svg></button>
   <button class="nav-c next" id="next" aria-label="Siguiente anuncio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m9 6 6 6-6 6"/></svg></button>
   <div class="puntos" id="puntos"></div>
+ </section>
+
+ <section class="politicas" aria-label="Antes de comprar">
+  <div><b>🛵 Envíos en Campeche</b><span>Con Mandaditos. El costo depende de la distancia: <a href="<?= $wa('¡Hola, Punto Bonito! 🛵 Quiero cotizar un envío con Mandaditos.') ?>" <?= $ext ?>>te lo cotizamos</a>.</span></div>
+  <div><b>💖 Aparta tu favorito</b><span>Te lo guardamos mientras lo liquidas.</span></div>
+  <div><b>💳 Formas de pago</b><span><?= mp_configurado() ? 'En línea con tarjeta (Mercado Pago), o pregúntanos por WhatsApp.' : 'Pregúntanos por WhatsApp y te damos los datos.' ?></span></div>
+  <div><b>🕐 Horario</b><span><?= e(horario_legible()) ?>.</span></div>
  </section>
 
  <section class="secc">

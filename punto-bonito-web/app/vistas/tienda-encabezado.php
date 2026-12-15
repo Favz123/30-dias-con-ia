@@ -63,6 +63,8 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 <meta name="twitter:description" content="<?= e($descripcion) ?>">
 <meta name="twitter:image" content="<?= e($og_imagen) ?>">
 <meta name="twitter:image:alt" content="<?= e($og_imagen_alt) ?>">
+<!-- Verificación del dominio en Meta Business Suite (Facebook e Instagram) -->
+<meta name="facebook-domain-verification" content="<?= e(FACEBOOK_VERIFICACION) ?>">
 <?php if (cfg('google_verificacion')): ?>
 <meta name="google-site-verification" content="<?= e((string) cfg('google_verificacion')) ?>">
 <?php endif; ?>

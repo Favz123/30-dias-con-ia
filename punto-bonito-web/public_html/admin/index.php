@@ -77,6 +77,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   <a class="bulk-link" href="/admin/carga-masiva.php">📚 Subir varios a la vez</a>
   <a class="bulk-link" href="/admin/inventario.php">📊 Inventario y ganancias</a>
   <a class="bulk-link" href="/admin/pagos.php">💳 Pagos en línea</a>
+  <a class="bulk-link" href="/admin/facebook.php">🛍️ Catálogo de Facebook</a>
   <a class="bulk-link" href="/admin/ajustes.php">⚙️ Ajustes (WhatsApp y Mercado Pago)</a>
 </div>
 
@@ -174,9 +175,10 @@ require APP_DIR . '/vistas/admin-encabezado.php';
         <?= csrf_campo() ?>
         <input type="hidden" name="id" value="<?= $p['id'] ?>">
         <input type="hidden" name="volver" value="<?= e($aqui) ?>">
-        <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí 1</button>
+        <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí</button>
         <span><?= $p['estado'] === 'vendido' ? 'Agotado' : e(texto_existencias($p)) ?></span>
-        <button class="btn" name="accion" value="sumar_uno">+ Llegó 1</button>
+        <label class="qty-n">Piezas <input type="number" name="piezas" value="1" min="1" max="<?= CANTIDAD_MAXIMA ?>" inputmode="numeric" aria-label="¿Cuántas piezas vendiste o llegaron?"></label>
+        <button class="btn" name="accion" value="sumar_uno">+ Llegó</button>
       </form>
       <?php if ($varias): ?>
         <?php require APP_DIR . '/vistas/admin-apartar.php'; ?>

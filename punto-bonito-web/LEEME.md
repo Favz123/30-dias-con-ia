@@ -1,6 +1,6 @@
 # Punto Bonito: catálogo en línea con pedidos por WhatsApp
 
-Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libros, tazas, termos, vasos, llaveros, plumas, aretes, espejos y mandiles), hecho sobre la misma base que la tienda de En Busca de Closet: PHP + MySQL en Hostinger, con un panel privado (`/admin`) para subir los productos desde el celular.
+Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libros, tazas, termos, llaveros, plumas, aretes, perfumes y kits festivos), hecho sobre la misma base que la tienda de En Busca de Closet: PHP + MySQL en Hostinger, con un panel privado (`/admin`) para subir los productos desde el celular.
 
 - **Cada producto** tiene su foto y tres botones de WhatsApp con el mensaje ya escrito (nombre, código, precio y enlace del producto):
   - **Comprar** · “Quiero *comprar* este producto…”
@@ -26,6 +26,8 @@ Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libro
 | Los textos de los mensajes de WhatsApp | `app/bootstrap.php` → `mensaje_producto()` |
 | Preguntas frecuentes | `app/bootstrap.php` → `preguntas_frecuentes()` |
 | Productos, fotos, precios y estados | Panel `/admin`, sin tocar código |
+| Botón de WhatsApp que abre el artículo del catálogo de WhatsApp | En el formulario del producto → **Enlace en el catálogo de WhatsApp** (`https://wa.me/p/…`, se copia con Compartir en WhatsApp Business). Con él, Comprar y Más info abren el artículo; Apartar sigue con el mensaje escrito |
+| Catálogo de Facebook e Instagram | Panel → **🛍️ Catálogo de Facebook**: la hoja sale sola en `https://puntobonito.store/catalogo-facebook.csv` (pégala en Commerce Manager como fuente de datos con actualización diaria). Sólo entran productos con foto y precio; lo apartado sale como agotado |
 
 > Las preguntas frecuentes son generales (no dan montos ni plazos). Conviene ajustarlas a las reglas reales de la tienda.
 
@@ -33,7 +35,7 @@ Catálogo de **Punto Bonito** (bolsos, monederos, carteras, cosmetiqueras, libro
 
 Si llegan varias piezas iguales, se sube **una sola foto** y en “Cantidad (piezas iguales)” se pone cuántas son. En la tienda sale “Disponibles: N”.
 
-- En la lista del panel, **− Vendí 1** resta una pieza; al vender la última, el producto pasa solo a “Agotado”. **+ Llegó 1** suma una (y si estaba agotado, lo vuelve a poner disponible).
+- En la lista del panel, escribe cuántas en la cajita **Piezas** (1 si no la cambias): **− Vendí** resta esas piezas; al vender la última, el producto pasa solo a “Agotado”. **+ Llegó** las suma (y si estaba agotado, lo vuelve a poner disponible).
 - **Apartar pieza por pieza:** en los productos con varias piezas aparece una fila extra: **💖 Apartar 1** guarda una pieza (las demás siguen a la venta), **↩ Liberar 1** la regresa a la venta si la clienta ya no la quiso, y **🎉 Pagó 1 apartada** la cuenta como vendida. Sólo cuando todas están apartadas la tienda muestra “Apartado”. Los botones Disponible / Apartado / Vendido cambian **todas** las piezas a la vez.
 - En la ficha del producto, si hay varias libres, la clienta elige **¿Cuántas piezas?** y el mensaje de WhatsApp dice “apartar 2 piezas”.
 - Si ya habías subido el mismo producto varias veces, arriba de la lista aparece **🔁 Posibles repetidos** (mismo nombre, categoría y precio). “Unir” deja una sola ficha, la más antigua, con las piezas sumadas, y borra las demás.
@@ -52,7 +54,7 @@ En el panel, **📊 Inventario y ganancias** (`/admin/inventario.php`) muestra c
 
 En **Subir varios productos**, si el archivo se llama `Bolso tejido rosa - 350.jpg`, se llenan solos la categoría (por la palabra “bolso”), el color, el nombre y el precio. También sirve la clave al inicio: `BOL - Bolso tejido rosa - 350.jpg`. Para varias piezas iguales agrega `x3` o `3pz`: `Taza corazón - 120 x3.jpg`.
 
-Claves: BOL Bolsos · MON Monederos · CAR Carteras · COS Cosmetiqueras · LIB Libros · TAZ Tazas · TER Termos · VAS Vasos · LLA Llaveros · PLU Plumas · ARE Aretes · ESP Espejos · PER Perfumes · KIT Kits Festivos. (LAP Lapiceras está oculta: ya no sale en la tienda; sus productos viejos se pueden cambiar de categoría desde el panel.)
+Claves: BOL Bolsos · MON Monederos · CAR Carteras · COS Cosmetiqueras · LIB Libros · TAZ Tazas · TER Termos · LLA Llaveros · PLU Plumas · ARE Aretes · PER Perfumes · KIT Kits Festivos. (LAP Lapiceras, MAN Mandiles, VAS Vasos y ESP Espejos están ocultas: ya no salen en la tienda; sus productos viejos se pueden cambiar de categoría desde el panel.)
 
 ## Probar en tu computadora
 

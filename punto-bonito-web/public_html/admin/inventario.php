@@ -151,7 +151,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 <?php if ($t['sin_costo']): ?>
   <p class="aviso-wa">✏️ <?= $t['sin_costo'] === 1 ? '1 producto no tiene' : $t['sin_costo'] . ' productos no tienen' ?> costo de compra y no entra<?= $t['sin_costo'] === 1 ? '' : 'n' ?> en las ganancias. <a href="<?= e(enlace_inventario(['vista' => 'sincosto'])) ?>">Ver cuáles</a></p>
 <?php endif; ?>
-<p class="hint inv-nota">Las cuentas usan el precio actual de cada producto<?= $filtrado ? ' y sólo lo que ves en la lista' : '' ?>. Lo vendido se cuenta desde que se usan los botones “Vendí 1”, “Pagó 1 apartada” o “Vendido”.</p>
+<p class="hint inv-nota">Las cuentas usan el precio actual de cada producto<?= $filtrado ? ' y sólo lo que ves en la lista' : '' ?>. Lo vendido se cuenta desde que se usan los botones “Vendí”, “Pagó 1 apartada” o “Vendido”.</p>
 
 <form class="filters" method="get" action="/admin/inventario.php">
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="Buscar código, nombre o color" aria-label="Buscar">

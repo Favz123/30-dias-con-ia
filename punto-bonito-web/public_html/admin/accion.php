@@ -72,6 +72,8 @@ $apartadas = $agotado ? 0 : $p['apartadas'];
 $libres = piezas_libres($p);
 $vendidas = $p['vendidas'];
 $dias = (int) cfg('dias_vendido', 3);
+// Cuántas piezas mueven “Vendí” y “Llegó” (la cajita junto a los botones; 1 si no viene).
+$n = max(1, min(CANTIDAD_MAXIMA, (int) ($_POST['piezas'] ?? 1)));
 
 switch ($accion) {
     /* --- Los tres botones de estado: afectan a todas las piezas --- */
@@ -97,14 +99,18 @@ switch ($accion) {
 
     /* --- Pieza por pieza --- */
     case 'vender_uno':
-        // Se vendió una pieza libre (sin apartar).
+        // Se vendieron piezas libres (sin apartar). "piezas" dice cuántas (1 si no viene).
         if ($libres < 1) {
             aviso("$codigo no tiene piezas libres. Si pagaron una apartada, usa “Pagó 1 apartada”.", 'error');
             redirigir($volver);
         }
-        guardar_piezas($p, $enTienda - 1, $apartadas, $vendidas + 1);
-        $texto = $enTienda - 1 > 0
-            ? "$codigo: se vendió 1. Quedan " . ($enTienda - 1) . ($apartadas ? ' (' . texto_apartadas($apartadas) . ').' : '.')
+        if ($n > $libres) {
+            aviso("$codigo sólo tiene $libres " . ($libres === 1 ? 'pieza libre' : 'piezas libres') . '. Revisa cuántas vendiste.', 'error');
+            redirigir($volver);
+        }
+        guardar_piezas($p, $enTienda - $n, $apartadas, $vendidas + $n);
+        $texto = $enTienda - $n > 0
+            ? "$codigo: se " . ($n === 1 ? 'vendió 1' : "vendieron $n") . '. Quedan ' . ($enTienda - $n) . ($apartadas ? ' (' . texto_apartadas($apartadas) . ').' : '.')
             : "$codigo: se vendió la última pieza 🎉 Se verá como “Agotado” $dias días.";
         break;
     case 'apartar_uno':
@@ -136,13 +142,13 @@ switch ($accion) {
         $texto = "$codigo: se vendió 1 apartada 🎉" . ($enTienda - 1 > 0 ? ' Quedan ' . ($enTienda - 1) . ' en la tienda.' : " Ya no quedan: se verá como “Agotado” $dias días.");
         break;
     case 'sumar_uno':
-        // Llegó una pieza más. Si estaba agotado, vuelve a estar disponible con 1.
+        // Llegaron piezas ("piezas" dice cuántas, 1 si no viene). Si estaba agotado, vuelve a estar disponible.
         if ($agotado) {
-            guardar_piezas($p, 1, 0, $vendidas);
-            $texto = "$codigo está disponible otra vez (1 pieza).";
+            guardar_piezas($p, $n, 0, $vendidas);
+            $texto = "$codigo está disponible otra vez (" . ($n === 1 ? '1 pieza' : "$n piezas") . ').';
         } else {
-            guardar_piezas($p, $enTienda + 1, $apartadas, $vendidas);
-            $texto = "$codigo: ahora hay " . min(CANTIDAD_MAXIMA, $enTienda + 1) . ' piezas.';
+            guardar_piezas($p, $enTienda + $n, $apartadas, $vendidas);
+            $texto = "$codigo: ahora hay " . min(CANTIDAD_MAXIMA, $enTienda + $n) . ' piezas.';
         }
         break;
     case 'ocultar':

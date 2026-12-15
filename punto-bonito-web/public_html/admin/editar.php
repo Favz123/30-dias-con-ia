@@ -30,6 +30,7 @@ $f = [
     'precio' => isset($p['precio']) ? (string) $p['precio'] : '',
     'detalle' => $p['detalle'] ?? '',
     'descripcion' => $p['descripcion'] ?? '',
+    'whatsapp_catalogo' => $p['whatsapp_catalogo'] ?? '',
     'cantidad' => isset($p['cantidad']) ? (string) max(1, $p['cantidad']) : '1',
     'vendidas' => isset($p['vendidas']) ? (string) $p['vendidas'] : '0',
     'costo' => isset($p['costo']) ? rtrim(rtrim(number_format($p['costo'], 2, '.', ''), '0'), '.') : '',
@@ -53,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':precio' => $f['precio'] === '' ? null : (int) $f['precio'],
             ':detalle' => $f['detalle'],
             ':descripcion' => $f['descripcion'],
+            ':wacat' => $f['whatsapp_catalogo'],
             ':cantidad' => (int) $f['cantidad'],
             ':act' => $ahora,
         ];
@@ -68,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $datos[':vendidas'] = (int) $f['vendidas'];
                 $nuevaFoto = $hayFoto ? guardar_foto($archivo['tmp_name'], $p['codigo'], $f['nombre']) : null;
                 $sql = 'UPDATE productos SET nombre = :nombre, color = :color, categoria = :categoria, precio = :precio,
-                        detalle = :detalle, descripcion = :descripcion, cantidad = :cantidad, costo = :costo, vendidas = :vendidas, actualizado_en = :act'
+                        detalle = :detalle, descripcion = :descripcion, whatsapp_catalogo = :wacat, cantidad = :cantidad, costo = :costo, vendidas = :vendidas, actualizado_en = :act'
                     . (isset($datos[':apartadas']) ? ', apartadas = :apartadas, estado = :estado' : '')
                     . ($nuevaFoto ? ', foto = :foto' : '') . ' WHERE id = :id';
                 $datos[':id'] = $p['id'];
@@ -160,7 +162,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   <?php if ($p): ?>
     <label>Piezas vendidas en total
       <input class="qty" name="vendidas" type="number" min="0" max="99999" step="1" value="<?= e($f['vendidas']) ?>" inputmode="numeric">
-      <small class="hint">Se suma sola con “Vendí 1”. Si vendiste piezas antes de que existiera el inventario, súmalas aquí a mano.</small>
+      <small class="hint">Se suma sola con “Vendí”. Si vendiste piezas antes de que existiera el inventario, súmalas aquí a mano.</small>
     </label>
   <?php endif; ?>
 
@@ -171,6 +173,11 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 
   <label>Descripción <small>(opcional)</small>
     <textarea name="descripcion" rows="3" maxlength="1000" placeholder="Material, medidas, capacidad, detalles…"><?= e($f['descripcion']) ?></textarea>
+  </label>
+
+  <label>Enlace en el catálogo de WhatsApp <small>(opcional)</small>
+    <input name="whatsapp_catalogo" type="url" inputmode="url" value="<?= e($f['whatsapp_catalogo']) ?>" maxlength="255" placeholder="https://wa.me/p/…">
+    <small class="hint">En WhatsApp Business abre el artículo en tu catálogo, toca <b>Compartir → Copiar enlace</b> y pégalo aquí. Con él, “Comprar” y “Más info” abren ese artículo; “Apartar” sigue mandando el mensaje con el código.</small>
   </label>
 
   <div class="actions">
@@ -185,14 +192,15 @@ require APP_DIR . '/vistas/admin-encabezado.php';
   <section class="panel danger-zone">
     <h2>Estado actual: <?= e(ESTADOS[$p['estado']]) ?><?= $p['estado'] !== 'vendido' ? ' · ' . e(texto_existencias($p)) . ($p['apartadas'] ? ' · ' . e(texto_apartadas($p['apartadas'])) : '') : '' ?></h2>
     <?php if ($p['estado'] !== 'vendido' && $p['cantidad'] > 1): ?>
-      <p class="hint">Los botones de abajo cambian <b>todas</b> las piezas. Para una sola, usa “Apartar 1”, “Vendí 1” o “Pagó 1 apartada”.</p>
+      <p class="hint">Los botones de abajo cambian <b>todas</b> las piezas. Para una sola, usa “Apartar 1”, “Vendí” o “Pagó 1 apartada”.</p>
     <?php endif; ?>
     <form method="post" action="/admin/accion.php" class="qty-row">
       <?= csrf_campo() ?>
       <input type="hidden" name="id" value="<?= $p['id'] ?>">
       <input type="hidden" name="volver" value="<?= e('/admin/editar.php?id=' . $p['id']) ?>">
-      <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí 1</button>
-      <button class="btn" name="accion" value="sumar_uno">+ Llegó 1</button>
+      <button class="btn" name="accion" value="vender_uno"<?= piezas_libres($p) < 1 ? ' disabled' : '' ?>>− Vendí</button>
+      <label class="qty-n">Piezas <input type="number" name="piezas" value="1" min="1" max="<?= CANTIDAD_MAXIMA ?>" inputmode="numeric" aria-label="¿Cuántas piezas vendiste o llegaron?"></label>
+      <button class="btn" name="accion" value="sumar_uno">+ Llegó</button>
     </form>
     <?php if ($p['estado'] !== 'vendido' && $p['cantidad'] > 1): ?>
       <?php $volverAqui = '/admin/editar.php?id=' . $p['id']; require APP_DIR . '/vistas/admin-apartar.php'; ?>

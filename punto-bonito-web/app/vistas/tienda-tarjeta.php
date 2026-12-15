@@ -1,12 +1,12 @@
 <?php
 /**
- * Tarjeta de un producto en los listados.
+ * Tarjeta de un producto en los listados. Lleva sólo las acciones principales (Comprar, Apartar y carrito);
+ * Más info y Pagar en línea están en la ficha del producto.
  * Variables: $p (producto), $nivelTitulo (2 o 3, opcional).
  */
 $cp = CATEGORIAS[$p['categoria']];
 $h = 'h' . ($nivelTitulo ?? 2);
-$waP = fn (string $tipo) => e(whatsapp_link(mensaje_producto($p, $tipo)));
-$pagable = mp_configurado() && $p['estado'] === 'disponible' && $p['precio'] !== null && piezas_libres($p) > 0;
+$waP = fn (string $tipo) => e(whatsapp_producto($p, $tipo));
 ?>
    <article class="prod">
     <a class="foto" href="<?= e(producto_url($p)) ?>" tabindex="-1" aria-hidden="true">
@@ -21,11 +21,9 @@ $pagable = mp_configurado() && $p['estado'] === 'disponible' && $p['precio'] !==
      <span class="cod"><?= e($p['codigo']) ?></span>
      <div class="acc">
      <?php if ($p['estado'] === 'disponible'): ?>
-      <a class="c" href="<?= $waP('comprar') ?>" target="_blank" rel="noopener">Comprar</a>
+      <a class="c" href="<?= $waP('comprar') ?>" target="_blank" rel="noopener">Comprar<span class="wa-largo">&nbsp;por WhatsApp</span></a>
       <a class="a" href="<?= $waP('apartar') ?>" target="_blank" rel="noopener">Apartar</a>
-      <a class="i" href="<?= $waP('info') ?>" target="_blank" rel="noopener">Más info</a>
-      <?php if (carrito_visible() && piezas_libres($p) > 0): ?><button type="button" class="k" data-agregar="<?= e($p['codigo']) ?>" data-max="<?= min(10, piezas_libres($p)) ?>">🛒 Agregar al carrito</button><?php endif; ?>
-      <?php if ($pagable): ?><a class="p" href="/pagar.php?c=<?= e(rawurlencode($p['codigo'])) ?>" rel="nofollow">💳 Pagar en línea</a><?php endif; ?>
+      <?php if (carrito_visible() && piezas_libres($p) > 0): ?><button type="button" class="k k2" data-agregar="<?= e($p['codigo']) ?>" data-max="<?= min(10, piezas_libres($p)) ?>">🛒 Al carrito</button><?php else: ?><a class="i" href="<?= e(producto_url($p)) ?>">Ver detalles</a><?php endif; ?>
      <?php elseif ($p['estado'] === 'apartado'): ?>
       <span class="off">Apartado</span>
       <a class="i" style="grid-column:1/-1" href="<?= $waP('info') ?>" target="_blank" rel="noopener">¿Tienen otro igual?</a>

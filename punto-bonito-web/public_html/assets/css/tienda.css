@@ -222,3 +222,15 @@ footer a{color:#ffd23f}
 .carrito .pagar h2{font:700 clamp(22px,3vw,28px)/1.1 Fredoka,sans-serif;color:var(--morado);margin:0 0 6px}
 .btn-wa-pedido{min-height:52px;border:0;border-radius:999px;background:var(--wa);color:#fff;font:800 17px Nunito,sans-serif;cursor:pointer}
 @media(max-width:600px){.top{padding-right:70px}.ir-carrito{position:absolute;right:max(3vw,14px);top:20px}.linea{grid-template-columns:64px minmax(0,1fr)}.linea img{width:64px;height:64px}.l-cant{grid-column:1/-1;justify-content:space-between}}
+
+/* Envíos, apartado, pagos y horario en la portada */
+.politicas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:26px 0 0}
+.politicas div{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 2px 0 #f2d9e8;display:flex;flex-direction:column;gap:4px}
+.politicas b{font:600 17px/1.2 Fredoka,sans-serif;color:var(--morado)}
+.politicas span{font-size:14px;line-height:1.4;color:var(--muted)}
+.politicas a{color:var(--magenta);font-weight:800}
+@media (max-width:860px){.politicas{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.politicas div{padding:12px}.politicas b{font-size:15px}.politicas span{font-size:13px}}
+/* Tarjeta: el carrito comparte fila con Apartar */
+.acc .k2{grid-column:auto;font-size:14px;padding:6px 8px}
+.pie-horario{margin:0 0 14px;font-size:15px;line-height:1.5}.pie-horario span{opacity:.85}
+@media (max-width:600px){.acc .wa-largo{display:none}}

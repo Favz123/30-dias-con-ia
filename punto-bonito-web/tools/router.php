@@ -19,6 +19,23 @@ if (preg_match('#^/producto/([A-Za-z]{1,3}-[0-9]+)/?$#', $ruta, $m)) {
     require $raiz . '/producto.php';
     return true;
 }
+if ($ruta === '/catalogo-facebook.csv') {
+    require $raiz . '/catalogo-facebook.php';
+    return true;
+}
+if (preg_match('#^/catalogo-facebook/foto/([A-Za-z]{1,3}-[0-9]+)\.jpg$#', $ruta, $m)) {
+    $_GET['c'] = $m[1];
+    require $raiz . '/catalogo-facebook-foto.php';
+    return true;
+}
+if ($ruta === '/enlaces.html') {
+    header('Location: /enlaces', true, 301);
+    return true;
+}
+if ($ruta === '/enlaces' || $ruta === '/enlaces/') {
+    readfile($raiz . '/enlaces.html');
+    return true;
+}
 if ($ruta === '/sitemap.xml') {
     require $raiz . '/sitemap.php';
     return true;

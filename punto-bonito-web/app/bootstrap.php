@@ -62,6 +62,14 @@ mb_internal_encoding('UTF-8');
 const CATEGORIAS = [
     'BOL' => ['slug' => 'bolsos',        'nombre' => 'Bolsos',        'singular' => 'Bolso',        'icono' => '👜', 'color' => 'magenta',
               'descripcion' => 'Bolsos de mano, tote, cruzados y de playa en colores alegres. Elige el tuyo y apártalo o cómpralo por WhatsApp.'],
+    // Subcategorías de Bolsos: salen dentro de la sección Bolsos (ver SECCIONES, 'dentro' => 'bolsos').
+    // 'palabras': otras palabras con las que la carga masiva reconoce la categoría en el nombre del archivo.
+    'ART' => ['slug' => 'bolsas-artesanales', 'nombre' => 'Bolsas artesanales', 'singular' => 'Bolsa artesanal', 'icono' => '🧺', 'color' => 'naranja',
+              'palabras' => ['artesanal', 'artesanales'],
+              'descripcion' => 'Bolsas artesanales hechas a mano, únicas y llenas de color. Elige la tuya y apártala o cómprala por WhatsApp.'],
+    'CRI' => ['slug' => 'bolsas-cristal-pop', 'nombre' => 'Bolsas cristal pop', 'singular' => 'Bolsa cristal pop', 'icono' => '✨', 'color' => 'azul',
+              'palabras' => ['cristal', 'cristalpop'],
+              'descripcion' => 'Bolsas cristal pop transparentes y divertidas, en colores brillantes para lucir a la moda. Apártala o cómprala por WhatsApp.'],
     'MON' => ['slug' => 'monederos',     'nombre' => 'Monederos',     'singular' => 'Monedero',     'icono' => '👛', 'color' => 'azul',
               'descripcion' => 'Monederos y carteras pequeñas con cierre, prácticos y bonitos para llevar tus monedas, tarjetas y llaves.'],
     'COS' => ['slug' => 'cosmetiqueras', 'nombre' => 'Cosmetiqueras', 'singular' => 'Cosmetiquera', 'icono' => '💄', 'color' => 'naranja',
@@ -1007,12 +1015,22 @@ const ORDENES = [
     'mayor' => 'Precio: mayor a menor',
 ];
 
-/** Búsqueda paginada. Devuelve [lista de productos, total]. */
-function buscar_productos(?string $categoria, string $q, string $color, int $pagina, int $porPagina, string $orden = 'nuevos'): array
+/** Búsqueda paginada. $categoria puede ser una clave ('BOL') o varias (['BOL', 'ART']). Devuelve [lista de productos, total]. */
+function buscar_productos(string|array|null $categoria, string $q, string $color, int $pagina, int $porPagina, string $orden = 'nuevos'): array
 {
     $where = [SQL_VISIBLE];
     $params = [':limite' => limite_vendidas()];
-    if ($categoria) {
+    if (is_array($categoria) && count($categoria) === 1) {
+        $categoria = $categoria[0];
+    }
+    if (is_array($categoria) && $categoria) {
+        $marcas = [];
+        foreach (array_values($categoria) as $i => $c) {
+            $marcas[] = ':cat' . $i;
+            $params[':cat' . $i] = $c;
+        }
+        $where[] = 'categoria IN (' . implode(', ', $marcas) . ')';
+    } elseif (is_string($categoria) && $categoria !== '') {
         $where[] = 'categoria = :categoria';
         $params[':categoria'] = $categoria;
     }
@@ -1930,11 +1948,15 @@ const ESTADOS_PAGO = [
  * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;
  * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>, salvo que exista una
  * categoría con el mismo slug: Libros (libros + separadores) sigue en /categoria/libros para no perder Google.
- * 'dentro' => 'libros': la sección vive dentro de otra (sale en sus migas y no en el menú).
+ * 'dentro' => 'libros': la sección vive dentro de otra (Separadores en Libros; Bolsas artesanales y cristal pop en Bolsos) (sale en sus migas y no en el menú).
  * 'menu' => true: aparece dentro del desplegable de Accesorios.
+ * 'desplegable' => true: en el menú se abre con "Ver todos" y sus secciones 'dentro' (Bolsos).
  */
 const SECCIONES = [
-    'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL']],
+    'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL', 'ART', 'CRI'], 'desplegable' => true,
+                         'descripcion' => 'Bolsos de mano, tote, cruzados, bolsas artesanales y bolsas cristal pop en colores alegres. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'bolsas-artesanales' => ['nombre' => 'Bolsas artesanales', 'cats' => ['ART'], 'dentro' => 'bolsos'],
+    'bolsas-cristal-pop' => ['nombre' => 'Bolsas cristal pop', 'cats' => ['CRI'], 'dentro' => 'bolsos'],
     'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB', 'SEP'],
                          'descripcion' => 'Libros y separadores de libros bonitos para consentirte o regalar a quien ama leer. Aparta o compra por WhatsApp en Punto Bonito.'],
     'separadores'    => ['nombre' => 'Separadores',    'cats' => ['SEP'], 'dentro' => 'libros'],

@@ -82,17 +82,8 @@ if ($q !== '') {
     $base = '/?' . http_build_query(['q' => $sugerida ?? $q, 'q2' => 1]) . '&';
 } elseif ($sec) {
     $tituloLista = $sec['nombre'];
-    if (count($cats) === 1) {
-        [$productos, $total] = buscar_productos($cats[0], '', '', $pagina, $porPagina);
-    } else {
-        // Varias categorías juntas (Accesorios, Tazas y termos): sin paginar, hasta 60 de cada una.
-        foreach ($cats as $c) {
-            [$lista, $n] = buscar_productos($c, '', '', 1, 60);
-            $productos = array_merge($productos, $lista);
-            $total += min($n, 60);
-        }
-        $pagina = 1;
-    }
+    // Una o varias categorías juntas (Bolsos con sus subcategorías, Accesorios…), con páginas.
+    [$productos, $total] = buscar_productos($cats, '', '', $pagina, $porPagina);
     $base = seccion_url($seccionActual) . '?';
 } elseif ($noExiste) {
     $tituloLista = 'No encontramos esta sección';

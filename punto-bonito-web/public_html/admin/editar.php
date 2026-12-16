@@ -37,8 +37,11 @@ $f = [
     'codigo' => $p['codigo'] ?? '',
 ];
 $errores = [];
+$todasColecciones = colecciones();
+$enColecciones = $p ? colecciones_de_producto((int) $p['id']) : [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $enColecciones = array_map('intval', (array) ($_POST['colecciones'] ?? []));
     verificar_csrf();
     $f = leer_campos_producto($_POST);
     $errores = validar_producto($f);
@@ -93,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $datos[':foto'] = $nuevaFoto;
                 }
                 $pdo->prepare($sql)->execute($datos);
+                guardar_colecciones_producto((int) $p['id'], $enColecciones);
                 if ($nuevaFoto) {
                     borrar_foto($p['foto']);
                 }
@@ -107,6 +111,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Producto nuevo: código automático (BOL-0001) y foto procesada.
             $codigo = crear_producto($f, $archivo['tmp_name']);
+            if ($enColecciones && ($nuevo = producto_por_codigo($codigo))) {
+                guardar_colecciones_producto((int) $nuevo['id'], $enColecciones);
+            }
 
             $_SESSION['ultima_categoria'] = $f['categoria'];
             $_SESSION['ultima_color'] = $f['color'];
@@ -154,6 +161,18 @@ require APP_DIR . '/vistas/admin-encabezado.php';
       <label><input type="radio" name="categoria" value="<?= e($clave) ?>" required<?= $f['categoria'] === $clave ? ' checked' : '' ?>><span><b><?= e($t['icono']) ?></b><?= e($t['nombre']) ?></span></label>
     <?php endforeach; ?>
   </fieldset>
+
+  <?php if ($todasColecciones): ?>
+  <fieldset class="sizes colecciones-pick">
+    <legend>Colecciones <small>(opcional, puedes marcar varias)</small></legend>
+    <?php foreach ($todasColecciones as $col): ?>
+      <label><input type="checkbox" name="colecciones[]" value="<?= (int) $col['id'] ?>"<?= in_array((int) $col['id'], $enColecciones, true) ? ' checked' : '' ?>><span><b><?= e($col['icono'] !== '' ? $col['icono'] : '✨') ?></b><?= e($col['nombre']) ?></span></label>
+    <?php endforeach; ?>
+  </fieldset>
+  <p class="hint">Sigue saliendo en su categoría; además aparece en las colecciones que marques. <a href="/admin/colecciones.php">Crear o editar colecciones</a></p>
+  <?php else: ?>
+  <p class="hint">¿Quieres agruparlo por tema (Para maestras, Para enfermeras…)? <a href="/admin/colecciones.php">Crea una colección</a>.</p>
+  <?php endif; ?>
 
   <?php if ($p): ?>
     <label>Código (SKU)

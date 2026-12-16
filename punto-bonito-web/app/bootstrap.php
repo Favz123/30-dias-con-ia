@@ -395,6 +395,42 @@ function agregar_columnas(PDO $pdo, string $driver): void
             ? 'ALTER TABLE productos ADD COLUMN costo REAL NULL'
             : 'ALTER TABLE productos ADD COLUMN costo DECIMAL(10,2) NULL AFTER precio');
     }
+    // Colecciones (Maestras, Enfermeras…): se crean en el panel. Un producto puede estar en varias
+    // y sigue en su categoría de siempre.
+    if ($driver === 'sqlite') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS colecciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            nombre TEXT NOT NULL,
+            descripcion TEXT NOT NULL DEFAULT '',
+            icono TEXT NOT NULL DEFAULT '',
+            foto TEXT NOT NULL DEFAULT '',
+            orden INTEGER NOT NULL DEFAULT 0,
+            creado_en TEXT NOT NULL
+        )");
+        $pdo->exec('CREATE TABLE IF NOT EXISTS producto_coleccion (
+            producto_id INTEGER NOT NULL,
+            coleccion_id INTEGER NOT NULL,
+            PRIMARY KEY (producto_id, coleccion_id)
+        )');
+    } else {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS colecciones (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            slug VARCHAR(60) NOT NULL UNIQUE,
+            nombre VARCHAR(60) NOT NULL,
+            descripcion VARCHAR(300) NOT NULL DEFAULT '',
+            icono VARCHAR(16) NOT NULL DEFAULT '',
+            foto VARCHAR(120) NOT NULL DEFAULT '',
+            orden INT NOT NULL DEFAULT 0,
+            creado_en DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec('CREATE TABLE IF NOT EXISTS producto_coleccion (
+            producto_id INT UNSIGNED NOT NULL,
+            coleccion_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (producto_id, coleccion_id),
+            KEY coleccion (coleccion_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    }
 }
 
 function ahora(): string
@@ -1943,6 +1979,91 @@ const ESTADOS_PAGO = [
     'approved' => 'Pagado', 'pending' => 'Pendiente', 'in_process' => 'En revisión', 'authorized' => 'Autorizado',
     'rejected' => 'Rechazado', 'cancelled' => 'Cancelado', 'refunded' => 'Devuelto', 'charged_back' => 'Contracargo',
 ];
+
+/* ---------- Colecciones ----------
+ * Grupos que arma Esti desde el panel (/admin/colecciones.php), p. ej. "Para maestras".
+ * Un producto puede estar en varias colecciones y sigue saliendo en su categoría.
+ * Se ven en /coleccion/<slug> y como tarjetas en la portada (sólo las que tienen productos a la vista).
+ */
+
+/** Todas las colecciones, en el orden elegido. Con $conConteo agrega 'n' (productos a la vista). */
+function colecciones(bool $conConteo = false): array
+{
+    $lista = db()->query('SELECT * FROM colecciones ORDER BY orden, nombre')->fetchAll();
+    if ($conConteo && $lista) {
+        $st = db()->prepare('SELECT pc.coleccion_id, COUNT(*) AS n FROM producto_coleccion pc
+            JOIN productos ON productos.id = pc.producto_id WHERE ' . SQL_VISIBLE . ' GROUP BY pc.coleccion_id');
+        $st->execute([':limite' => limite_vendidas()]);
+        $n = array_column($st->fetchAll(), 'n', 'coleccion_id');
+        foreach ($lista as &$c) {
+            $c['n'] = (int) ($n[$c['id']] ?? 0);
+        }
+        unset($c);
+    }
+    return $lista;
+}
+
+function coleccion_por_slug(string $slug): ?array
+{
+    $st = db()->prepare('SELECT * FROM colecciones WHERE slug = :s');
+    $st->execute([':s' => $slug]);
+    return $st->fetch() ?: null;
+}
+
+function coleccion_url(array $c): string
+{
+    return '/coleccion/' . $c['slug'];
+}
+
+/** Foto de la tarjeta de la colección (o null si no tiene). */
+function coleccion_foto(array $c, bool $miniatura = true): ?string
+{
+    return $c['foto'] === '' ? null : foto_url(['foto' => $c['foto']], $miniatura);
+}
+
+/** Ids de las colecciones de un producto. */
+function colecciones_de_producto(int $productoId): array
+{
+    $st = db()->prepare('SELECT coleccion_id FROM producto_coleccion WHERE producto_id = :p');
+    $st->execute([':p' => $productoId]);
+    return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** Colecciones de un producto, completas (para la ficha: "También en…"). */
+function colecciones_del_producto(int $productoId): array
+{
+    $st = db()->prepare('SELECT c.* FROM colecciones c JOIN producto_coleccion pc ON pc.coleccion_id = c.id
+        WHERE pc.producto_id = :p ORDER BY c.orden, c.nombre');
+    $st->execute([':p' => $productoId]);
+    return $st->fetchAll();
+}
+
+/** Deja al producto exactamente en estas colecciones. */
+function guardar_colecciones_producto(int $productoId, array $ids): void
+{
+    $validos = array_column(colecciones(), 'id');
+    $ids = array_values(array_intersect(array_map('intval', $ids), array_map('intval', $validos)));
+    $pdo = db();
+    $pdo->prepare('DELETE FROM producto_coleccion WHERE producto_id = :p')->execute([':p' => $productoId]);
+    $ins = $pdo->prepare('INSERT INTO producto_coleccion (producto_id, coleccion_id) VALUES (:p, :c)');
+    foreach (array_unique($ids) as $c) {
+        $ins->execute([':p' => $productoId, ':c' => $c]);
+    }
+}
+
+/** Productos a la vista de una colección, paginados. Devuelve [lista, total]. */
+function productos_de_coleccion(int $coleccionId, int $pagina, int $porPagina): array
+{
+    $condicion = SQL_VISIBLE . ' AND id IN (SELECT producto_id FROM producto_coleccion WHERE coleccion_id = :col)';
+    $params = [':limite' => limite_vendidas(), ':col' => $coleccionId];
+    $st = db()->prepare("SELECT COUNT(*) FROM productos WHERE $condicion");
+    $st->execute($params);
+    $total = (int) $st->fetchColumn();
+    $offset = max(0, ($pagina - 1) * $porPagina);
+    $st = db()->prepare("SELECT * FROM productos WHERE $condicion ORDER BY " . SQL_ORDEN_PUBLICO . " LIMIT $porPagina OFFSET $offset");
+    $st->execute($params);
+    return [array_map('normaliza_producto', $st->fetchAll()), $total];
+}
 
 /* ---------- Secciones del menú de la tienda ----------
  * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;

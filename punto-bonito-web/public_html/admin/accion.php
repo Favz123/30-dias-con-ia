@@ -41,7 +41,12 @@ if ($accion === 'unir') {
     $pdo->prepare('UPDATE productos SET cantidad = :c, apartadas = :ap, vendidas = :v, costo = :co, actualizado_en = :a WHERE id = :id')
         ->execute([':c' => $total, ':ap' => $apartadasUnidas, ':v' => $vendidasUnidas, ':co' => $costos[0] ?? null, ':a' => ahora(), ':id' => $queda['id']]);
     $borrar = $pdo->prepare('DELETE FROM productos WHERE id = :id');
+    $quitarColecciones = $pdo->prepare('DELETE FROM producto_coleccion WHERE producto_id = :id');
     foreach (array_slice($filas, 1) as $f) {
+        // Sus colecciones pasan al que se queda.
+        $cols = array_unique(array_merge(colecciones_de_producto((int) $queda['id']), colecciones_de_producto((int) $f['id'])));
+        guardar_colecciones_producto((int) $queda['id'], $cols);
+        $quitarColecciones->execute([':id' => $f['id']]);
         $borrar->execute([':id' => $f['id']]);
     }
     $pdo->commit();
@@ -173,6 +178,7 @@ switch ($accion) {
         break;
     case 'borrar':
         db()->prepare('DELETE FROM productos WHERE id = :id')->execute([':id' => $id]);
+        db()->prepare('DELETE FROM producto_coleccion WHERE producto_id = :id')->execute([':id' => $id]);
         borrar_foto($p['foto']);
         aviso("$codigo se borró.");
         redirigir($volver);

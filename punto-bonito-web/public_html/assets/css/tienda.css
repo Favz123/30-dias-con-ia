@@ -234,3 +234,10 @@ footer a{color:#ffd23f}
 .acc .k2{grid-column:auto;font-size:14px;padding:6px 8px}
 .pie-horario{margin:0 0 14px;font-size:15px;line-height:1.5}.pie-horario span{opacity:.85}
 @media (max-width:600px){.acc .wa-largo{display:none}}
+
+/* Colecciones especiales (se crean en el panel): tarjetas en la portada y descripción arriba de la lista. */
+.colecciones{margin-top:28px}
+.tc0{background:#fde3ee}.tc1{background:#d9f3f1}.tc2{background:#fff4d6}.tc3{background:#efe2fb}.tc4{background:#fde9d6}.tc5{background:#e3f5e6}
+.tj-icono{display:grid;place-items:center;width:46%;max-width:150px;aspect-ratio:1;border-radius:12px;background:#ffffffaa;font-style:normal;font-size:clamp(44px,6vw,72px);flex:none}
+.col-desc{margin:-6px 0 10px;color:var(--ink);max-width:70ch}
+@media(max-width:600px){.tj-icono{width:80%}}

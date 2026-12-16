@@ -6,7 +6,7 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 /*
  * Tres modos:
  *  - Portada: imagen fija de bienvenida, carrusel de anuncios y tarjetas de secciones.
- *  - Sección: /categoria/bolsos (una categoría) o /seccion/accesorios (varias juntas).
+ *  - Sección: /categoria/bolsos (una categoría) o /seccion/cafe-bonito (un conjunto bonito: varias juntas).
  *  - Colección: /coleccion/para-maestras (las que Esti crea en el panel; un producto puede estar en varias).
  *  - Búsqueda: /?q=taza, con "Quizás buscabas…" si la palabra viene mal escrita.
  */
@@ -17,9 +17,9 @@ $porPagina = (int) cfg('por_pagina', 24);
 /** Categorías que se quitaron de la tienda y a dónde se manda a quien llegue a su dirección vieja (Google, enlaces guardados). */
 const CATEGORIAS_QUITADAS = [
     'mandiles'  => '/categoria/perfumes',   // Mandiles se cambió por Perfumes
-    'vasos'     => '/seccion/tazas-y-termos',
-    'espejos'   => '/seccion/accesorios',
-    'lapiceras' => '/seccion/accesorios',
+    'vasos'     => '/seccion/cafe-bonito',
+    'espejos'   => '/seccion/tocador-bonito',
+    'lapiceras' => '/seccion/letras-bonitas',
 ];
 
 // ¿Qué sección se pidió?
@@ -31,6 +31,10 @@ if (isset($_GET['coleccion'])) {
     $noExiste = $coleccion === null;   // una colección que se eliminó ya no existe
 } elseif (isset($_GET['seccion'])) {
     $s = (string) $_GET['seccion'];
+    if (isset(SECCIONES_VIEJAS[$s])) {
+        header('Location: ' . seccion_url(SECCIONES_VIEJAS[$s]), true, 301);   // Accesorios y Tazas y termos ahora son conjuntos bonitos
+        exit;
+    }
     if (isset(SECCIONES[$s]) && seccion_url($s) === '/seccion/' . $s) {
         $seccionActual = $s;
     } elseif (isset(SECCIONES[$s])) {
@@ -154,14 +158,13 @@ if ($listado) {
 
 $wa = fn (string $m) => e(whatsapp_link($m));
 $ext = 'target="_blank" rel="noopener"';
-$tarjetas = [
+$tarjetas = [   // las mismas secciones que la barra del menú
     ['kits-festivos', 'Kits Festivos', 'boni-kits.webp', 'Ver kits'],
-    ['bolsos', 'Bolsos', 'boni-bolsos.webp', 'Ver colección'],
-    ['accesorios', 'Accesorios', 'boni-accesorios.webp', 'Ver colección'],
-    ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
-    ['tazas-y-termos', 'Tazas y termos', 'boni-tazas.webp', 'Ver colección'],
-    ['plumas', 'Plumas', 'boni-plumas.webp', 'Ver colección'],
-    ['perfumes', 'Perfumes', 'boni-perfumes.webp', 'Ver colección'],
+    ['bolsos-bonitos', 'Bolsos bonitos', 'boni-bolsos.webp', 'Ver bolsos'],
+    ['tocador-bonito', 'Tocador bonito', 'boni-perfumes.webp', 'Ver tocador'],
+    ['cafe-bonito', 'Café bonito', 'boni-tazas.webp', 'Ver tazas y termos'],
+    ['letras-bonitas', 'Letras bonitas', 'boni-libros.webp', 'Ver plumas y libros'],
+    ['detalles-bonitos', 'Detalles bonitos', 'boni-accesorios.webp', 'Ver detalles'],
 ];
 
 require APP_DIR . '/vistas/tienda-encabezado.php';
@@ -180,9 +183,9 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
   <div class="pista" id="pista" tabindex="0">
    <div class="slide s6"><img src="/assets/img/portada/kits-360.webp" srcset="/assets/img/portada/kits-360.webp 360w, /assets/img/portada/kits-640.webp 640w" sizes="(max-width:600px) 46vw, 270px" width="360" height="344" alt="Boni con gorro de Santa cargando regalos navideños"><div><h2>¡Ya contamos con kits navideños!</h2><p>Regalos bonitos, listos para entregar esta Navidad.</p><a class="btn" href="<?= e(seccion_url('kits-festivos')) ?>">Ver kits festivos</a></div></div>
    <div class="slide s5"><img src="/assets/img/portada/envios-360.webp" srcset="/assets/img/portada/envios-360.webp 360w, /assets/img/portada/envios-640.webp 640w" sizes="(max-width:600px) 52vw, 260px" width="360" height="383" alt="Boni en su motoneta entregando un regalo por las calles de Campeche. Ya contamos con envíos a domicilio en Campeche por medio de Mandaditos"><div><h2>¡Envíos a domicilio!</h2><p>Ya te llevamos tu pedido en Campeche por medio de Mandaditos.</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 🛵 Quiero un envío a domicilio con Mandaditos.') ?>" <?= $ext ?>>Pedir envío</a></div></div>
-   <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
+   <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos-bonitos')) ?>">Ver bolsos</a></div>
    <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
-   <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('tazas-y-termos')) ?>">Ver ideas</a></div>
+   <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('cafe-bonito')) ?>">Ver ideas</a></div>
    <div class="slide s4"><div><h2>Novedades cada semana</h2><p>Síguenos para enterarte primero de lo que llega.</p></div><a class="btn" href="/enlaces">Ver redes</a></div>
   </div>
   <button class="nav-c prev" id="prev" aria-label="Anuncio anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 6-6 6 6 6"/></svg></button>

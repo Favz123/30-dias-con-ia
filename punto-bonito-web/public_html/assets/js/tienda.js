@@ -1,6 +1,6 @@
 /* Tienda: menú Accesorios, carrusel de anuncios, compartir y "¿Cuántas piezas?". */
 {
-// Menús desplegables (Bolsos y Accesorios): se abre uno a la vez.
+// Menús desplegables (Bolsos bonitos, Tocador bonito, Café bonito…): se abre uno a la vez.
 const desps=[...document.querySelectorAll('.menu .desp')];
 const setDesp=(d,v)=>{d.classList.toggle('abierto',v);d.querySelector('button').setAttribute('aria-expanded',v)};
 desps.forEach(d=>{

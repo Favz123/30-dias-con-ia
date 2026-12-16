@@ -62,14 +62,14 @@ mb_internal_encoding('UTF-8');
 const CATEGORIAS = [
     'BOL' => ['slug' => 'bolsos',        'nombre' => 'Bolsos',        'singular' => 'Bolso',        'icono' => '👜', 'color' => 'magenta',
               'descripcion' => 'Bolsos de mano, tote, cruzados y de playa en colores alegres. Elige el tuyo y apártalo o cómpralo por WhatsApp.'],
-    // Subcategorías de Bolsos: salen dentro de la sección Bolsos (ver SECCIONES, 'dentro' => 'bolsos').
+    // Bolsos cristal pop y artesanales: salen dentro de Bolsos bonitos (ver SECCIONES).
     // 'palabras': otras palabras con las que la carga masiva reconoce la categoría en el nombre del archivo.
-    'ART' => ['slug' => 'bolsas-artesanales', 'nombre' => 'Bolsas artesanales', 'singular' => 'Bolsa artesanal', 'icono' => '🧺', 'color' => 'naranja',
+    'ART' => ['slug' => 'bolsos-artesanales', 'nombre' => 'Bolsos artesanales', 'singular' => 'Bolso artesanal', 'icono' => '🧺', 'color' => 'naranja',
               'palabras' => ['artesanal', 'artesanales'],
-              'descripcion' => 'Bolsas artesanales hechas a mano, únicas y llenas de color. Elige la tuya y apártala o cómprala por WhatsApp.'],
-    'CRI' => ['slug' => 'bolsas-cristal-pop', 'nombre' => 'Bolsas cristal pop', 'singular' => 'Bolsa cristal pop', 'icono' => '✨', 'color' => 'azul',
+              'descripcion' => 'Bolsos artesanales hechos a mano, únicos y llenos de color. Elige el tuyo y apártalo o cómpralo por WhatsApp.'],
+    'CRI' => ['slug' => 'bolsos-cristal-pop', 'nombre' => 'Bolsos cristal pop', 'singular' => 'Bolso cristal pop', 'icono' => '✨', 'color' => 'azul',
               'palabras' => ['cristal', 'cristalpop'],
-              'descripcion' => 'Bolsas cristal pop transparentes y divertidas, en colores brillantes para lucir a la moda. Apártala o cómprala por WhatsApp.'],
+              'descripcion' => 'Bolsos cristal pop transparentes y divertidos, en colores brillantes para lucir a la moda. Apártalo o cómpralo por WhatsApp.'],
     'MON' => ['slug' => 'monederos',     'nombre' => 'Monederos',     'singular' => 'Monedero',     'icono' => '👛', 'color' => 'azul',
               'descripcion' => 'Monederos y carteras pequeñas con cierre, prácticos y bonitos para llevar tus monedas, tarjetas y llaves.'],
     'COS' => ['slug' => 'cosmetiqueras', 'nombre' => 'Cosmetiqueras', 'singular' => 'Cosmetiquera', 'icono' => '💄', 'color' => 'naranja',
@@ -2066,33 +2066,43 @@ function productos_de_coleccion(int $coleccionId, int $pagina, int $porPagina): 
 }
 
 /* ---------- Secciones del menú de la tienda ----------
- * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;
- * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>, salvo que exista una
- * categoría con el mismo slug: Libros (libros + separadores) sigue en /categoria/libros para no perder Google.
- * 'dentro' => 'libros': la sección vive dentro de otra (Separadores en Libros; Bolsas artesanales y cristal pop en Bolsos) (sale en sus migas y no en el menú).
- * 'menu' => true: aparece dentro del desplegable de Accesorios.
- * 'desplegable' => true: en el menú se abre con "Ver todos" y sus secciones 'dentro' (Bolsos).
+ * El menú tiene "conjuntos bonitos" que se abren como desplegable ('desplegable' => true) y juntan varias
+ * categorías en /seccion/<slug>. Cada categoría tiene su propia sección dentro ('dentro' => conjunto),
+ * en /categoria/<slug> (sale en el desplegable, en los chips "Ver solo" y en las migas del producto).
+ * Kits Festivos va sola en el menú (sin desplegable).
  */
 const SECCIONES = [
-    'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL', 'ART', 'CRI'], 'desplegable' => true,
-                         'descripcion' => 'Bolsos de mano, tote, cruzados, bolsas artesanales y bolsas cristal pop en colores alegres. Aparta o compra por WhatsApp en Punto Bonito.'],
-    'bolsas-artesanales' => ['nombre' => 'Bolsas artesanales', 'cats' => ['ART'], 'dentro' => 'bolsos'],
-    'bolsas-cristal-pop' => ['nombre' => 'Bolsas cristal pop', 'cats' => ['CRI'], 'dentro' => 'bolsos'],
-    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB', 'SEP'],
-                         'descripcion' => 'Libros y separadores de libros bonitos para consentirte o regalar a quien ama leer. Aparta o compra por WhatsApp en Punto Bonito.'],
-    'separadores'    => ['nombre' => 'Separadores',    'cats' => ['SEP'], 'dentro' => 'libros'],
-    'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
-    'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
-    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
-    'perfumes'       => ['nombre' => 'Perfumes',       'cats' => ['PER']],
-    'kits-festivos'  => ['nombre' => 'Kits Festivos',  'cats' => ['KIT']],
-    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER']],
-    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE']],
-    'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
-    'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
-    'carteras'       => ['nombre' => 'Carteras',       'cats' => ['CAR'], 'menu' => true],
-    'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
-    'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
+    'bolsos-bonitos'   => ['nombre' => 'Bolsos bonitos',   'cats' => ['BOL', 'CRI', 'ART'], 'desplegable' => true,
+                           'descripcion' => 'Bolsos de mano, tote y cruzados, bolsos cristal pop y bolsos artesanales en colores alegres. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'bolsos'           => ['nombre' => 'Bolsos',           'cats' => ['BOL'], 'dentro' => 'bolsos-bonitos'],
+    'bolsos-cristal-pop' => ['nombre' => 'Bolsos cristal pop', 'cats' => ['CRI'], 'dentro' => 'bolsos-bonitos'],
+    'bolsos-artesanales' => ['nombre' => 'Bolsos artesanales', 'cats' => ['ART'], 'dentro' => 'bolsos-bonitos'],
+    'tocador-bonito'   => ['nombre' => 'Tocador bonito',   'cats' => ['COS', 'PER', 'ARE'], 'desplegable' => true,
+                           'descripcion' => 'Cosmetiqueras, perfumes y aretes para tu tocador: detalles bonitos para arreglarte o regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'cosmetiqueras'    => ['nombre' => 'Cosmetiqueras',    'cats' => ['COS'], 'dentro' => 'tocador-bonito'],
+    'perfumes'         => ['nombre' => 'Perfumes',         'cats' => ['PER'], 'dentro' => 'tocador-bonito'],
+    'aretes'           => ['nombre' => 'Aretes',           'cats' => ['ARE'], 'dentro' => 'tocador-bonito'],
+    'cafe-bonito'      => ['nombre' => 'Café bonito',      'cats' => ['TAZ', 'TER'], 'desplegable' => true,
+                           'descripcion' => 'Tazas y termos bonitos para tu café, té o agua de todos los días, y para regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'tazas'            => ['nombre' => 'Tazas',            'cats' => ['TAZ'], 'dentro' => 'cafe-bonito'],
+    'termos'           => ['nombre' => 'Termos',           'cats' => ['TER'], 'dentro' => 'cafe-bonito'],
+    'letras-bonitas'   => ['nombre' => 'Letras bonitas',   'cats' => ['PLU', 'SEP', 'LIB'], 'desplegable' => true,
+                           'descripcion' => 'Plumas, separadores y libros bonitos para escribir, leer y regalar a quien ama las letras. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'plumas'           => ['nombre' => 'Plumas',           'cats' => ['PLU'], 'dentro' => 'letras-bonitas'],
+    'separadores'      => ['nombre' => 'Separadores',      'cats' => ['SEP'], 'dentro' => 'letras-bonitas'],
+    'libros'           => ['nombre' => 'Libros',           'cats' => ['LIB'], 'dentro' => 'letras-bonitas'],
+    'detalles-bonitos' => ['nombre' => 'Detalles bonitos', 'cats' => ['MON', 'LLA', 'CAR'], 'desplegable' => true,
+                           'descripcion' => 'Monederos, llaveros y carteras bonitos y prácticos para llevar contigo o regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'monederos'        => ['nombre' => 'Monederos',        'cats' => ['MON'], 'dentro' => 'detalles-bonitos'],
+    'llaveros'         => ['nombre' => 'Llaveros',         'cats' => ['LLA'], 'dentro' => 'detalles-bonitos'],
+    'carteras'         => ['nombre' => 'Carteras',         'cats' => ['CAR'], 'dentro' => 'detalles-bonitos'],
+    'kits-festivos'    => ['nombre' => 'Kits Festivos',    'cats' => ['KIT']],
+];
+
+/** Secciones que ya no existen y a dónde se manda a quien llegue a su dirección vieja (Google, enlaces guardados). */
+const SECCIONES_VIEJAS = [
+    'accesorios'     => 'detalles-bonitos',
+    'tazas-y-termos' => 'cafe-bonito',
 ];
 
 function seccion_url(string $slug): string

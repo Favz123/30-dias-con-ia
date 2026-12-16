@@ -11,7 +11,11 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
  * "out of stock" para que regresen solos si se liberan. Sin foto o sin precio no se puede subir a Facebook.
  */
 
-/** Categoría de Google (Facebook la acepta) para las que hay una equivalencia clara. */
+/**
+ * Categoría de Google (Facebook la acepta) según la categoría del producto en la tienda: cada producto nuevo
+ * sale clasificado solo. Al agregar una categoría nueva en bootstrap.php, agrégala aquí también.
+ * Kits Festivos no lleva: junta productos de varios tipos y no hay una categoría de Google que le quede.
+ */
 const CATEGORIA_GOOGLE = [
     'BOL' => 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
     'ART' => 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
@@ -20,7 +24,10 @@ const CATEGORIA_GOOGLE = [
     'CAR' => 'Apparel & Accessories > Handbags, Wallets & Cases > Wallets & Money Clips',
     'COS' => 'Luggage & Bags > Cosmetic & Toiletry Bags',
     'LIB' => 'Media > Books',
+    'SEP' => 'Office Supplies > Book Accessories > Bookmarks',
     'TAZ' => 'Home & Garden > Kitchen & Dining > Tableware > Drinkware > Mugs',
+    'TER' => 'Home & Garden > Kitchen & Dining > Food & Beverage Carriers > Thermoses',
+    'PLU' => 'Office Supplies > Office Instruments > Writing & Drawing Instruments > Pens & Pencils > Pens',
     'LLA' => 'Apparel & Accessories > Handbag & Wallet Accessories > Keychains',
     'ARE' => 'Apparel & Accessories > Jewelry > Earrings',
     'PER' => 'Health & Beauty > Personal Care > Cosmetics > Perfume & Cologne',

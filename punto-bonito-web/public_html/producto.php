@@ -5,6 +5,10 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 
 $codigo = (string) ($_GET['c'] ?? '');
 $p = preg_match('/^[A-Za-z]{1,3}-\d{1,6}$/', $codigo) ? producto_por_codigo($codigo) : null;
+if ($p && $p['codigo'] !== $codigo) {   // código viejo (se cambió en el panel) o en minúsculas
+    header('Location: ' . producto_url($p), true, 301);
+    exit;
+}
 
 if (!$p || !producto_visible($p)) {
     http_response_code($p ? 410 : 404); // 410: ya se vendió hace tiempo

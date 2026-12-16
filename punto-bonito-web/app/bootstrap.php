@@ -1064,12 +1064,89 @@ function es_nuevo(array $p): bool
     return $p['estado'] === 'disponible' && strtotime($p['creado_en']) >= time() - (int) cfg('dias_nuevo', 7) * 86400;
 }
 
+/**
+ * Busca un producto por su código. Si el código se cambió en el panel, también lo encuentra
+ * con el código viejo (enlaces compartidos, carritos guardados, pagos en curso).
+ */
 function producto_por_codigo(string $codigo): ?array
 {
+    $codigo = strtoupper($codigo);
     $st = db()->prepare('SELECT * FROM productos WHERE codigo = :c');
-    $st->execute([':c' => strtoupper($codigo)]);
+    $st->execute([':c' => $codigo]);
     $p = $st->fetch();
+    if (!$p && ($nuevo = ajuste('sku_' . $codigo)) !== null && $nuevo !== $codigo) {
+        $st->execute([':c' => $nuevo]);
+        $p = $st->fetch();
+    }
     return $p ? normaliza_producto($p) : null;
+}
+
+/** Formato de los códigos: 1 a 3 letras, guion y número (BOL-0001). */
+function codigo_valido(string $codigo): bool
+{
+    return preg_match('/^[A-Z]{1,3}-\d{1,6}$/', $codigo) === 1;
+}
+
+/**
+ * Cambia el código (SKU) de un producto y lo pasa a todo lo que ya lo usa: pagos, pedidos
+ * y carritos registrados, para no perder el historial. El código viejo queda apuntando al
+ * nuevo, así los enlaces que ya se compartieron siguen funcionando.
+ * Lanza RuntimeException con un mensaje para la usuaria si no se puede.
+ */
+function cambiar_codigo(int $id, string $nuevo): string
+{
+    $nuevo = strtoupper(trim($nuevo));
+    if (!codigo_valido($nuevo)) {
+        throw new RuntimeException('El código debe tener letras, un guion y número, por ejemplo BOL-0012.');
+    }
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id, codigo FROM productos WHERE id = :id');
+    $st->execute([':id' => $id]);
+    $viejo = (string) ($st->fetch()['codigo'] ?? '');
+    if ($viejo === '' || $viejo === $nuevo) {
+        return $viejo;
+    }
+    $st = $pdo->prepare('SELECT id FROM productos WHERE codigo = :c AND id <> :id');
+    $st->execute([':c' => $nuevo, ':id' => $id]);
+    if ($st->fetch()) {
+        throw new RuntimeException("El código $nuevo ya lo tiene otro producto. Elige otro.");
+    }
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('UPDATE productos SET codigo = :n, actualizado_en = :a WHERE id = :id')
+            ->execute([':n' => $nuevo, ':a' => ahora(), ':id' => $id]);
+        $pdo->prepare('UPDATE pagos SET codigo = :n WHERE codigo = :v')->execute([':n' => $nuevo, ':v' => $viejo]);
+        $pdo->prepare('UPDATE pedidos SET codigo = :n WHERE codigo = :v')->execute([':n' => $nuevo, ':v' => $viejo]);
+        // Pedidos del carrito: la lista de artículos guarda [{"c":"BOL-0001","n":2}, …].
+        $st = $pdo->prepare('SELECT id, articulos FROM pedidos WHERE articulos LIKE :q');
+        $st->execute([':q' => '%"' . $viejo . '"%']);
+        $upd = $pdo->prepare('UPDATE pedidos SET articulos = :ar WHERE id = :id');
+        foreach ($st->fetchAll() as $ped) {
+            $lista = json_decode((string) $ped['articulos'], true);
+            if (!is_array($lista)) {
+                continue;
+            }
+            foreach ($lista as &$a) {
+                if (strtoupper((string) ($a['c'] ?? '')) === $viejo) {
+                    $a['c'] = $nuevo;
+                }
+            }
+            unset($a);
+            $upd->execute([':ar' => json_encode($lista), ':id' => $ped['id']]);
+        }
+        // El código viejo (y los que ya apuntaban a él) llevan al nuevo; el nuevo deja de ser un alias.
+        $pdo->prepare("UPDATE ajustes SET valor = :n WHERE valor = :v AND clave LIKE :p ESCAPE '!'")
+            ->execute([':n' => $nuevo, ':v' => $viejo, ':p' => 'sku!_%']);
+        $pdo->prepare('DELETE FROM ajustes WHERE clave = :c')->execute([':c' => 'sku_' . $nuevo]);
+        $pdo->prepare('DELETE FROM ajustes WHERE clave = :c')->execute([':c' => 'sku_' . $viejo]);
+        $pdo->prepare('INSERT INTO ajustes (clave, valor) VALUES (:c, :v)')->execute([':c' => 'sku_' . $viejo, ':v' => $nuevo]);
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        $pdo->rollBack();
+        throw $ex;
+    }
+    unset($GLOBALS['AJUSTES']);
+    return $viejo;
 }
 
 function producto_visible(array $p): bool

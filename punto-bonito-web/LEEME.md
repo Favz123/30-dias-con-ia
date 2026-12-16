@@ -39,6 +39,7 @@ Si llegan varias piezas iguales, se sube **una sola foto** y en “Cantidad (pie
 - **Apartar pieza por pieza:** en los productos con varias piezas aparece una fila extra: **💖 Apartar 1** guarda una pieza (las demás siguen a la venta), **↩ Liberar 1** la regresa a la venta si la clienta ya no la quiso, y **🎉 Pagó 1 apartada** la cuenta como vendida. Sólo cuando todas están apartadas la tienda muestra “Apartado”. Los botones Disponible / Apartado / Vendido cambian **todas** las piezas a la vez.
 - En la ficha del producto, si hay varias libres, la clienta elige **¿Cuántas piezas?** y el mensaje de WhatsApp dice “apartar 2 piezas”.
 - Si ya habías subido el mismo producto varias veces, arriba de la lista aparece **🔁 Posibles repetidos** (mismo nombre, categoría y precio). “Unir” deja una sola ficha, la más antigua, con las piezas sumadas, y borra las demás.
+- Si un código (SKU) quedó mal, ábrelo con **Editar** y cámbialo en **Código (SKU)**. Sus pagos, pedidos e inventario pasan al código nuevo, el panel avisa si otro producto ya lo usa, y los enlaces con el código viejo siguen llevando al producto. En el catálogo de Facebook sale como producto nuevo.
 - La columna `cantidad` se crea sola en la base de datos la primera vez que se abre el sitio con esta versión.
 
 ### Inventario y ganancias

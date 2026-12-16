@@ -34,6 +34,7 @@ $f = [
     'cantidad' => isset($p['cantidad']) ? (string) max(1, $p['cantidad']) : '1',
     'vendidas' => isset($p['vendidas']) ? (string) $p['vendidas'] : '0',
     'costo' => isset($p['costo']) ? rtrim(rtrim(number_format($p['costo'], 2, '.', ''), '0'), '.') : '',
+    'codigo' => $p['codigo'] ?? '',
 ];
 $errores = [];
 
@@ -41,6 +42,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verificar_csrf();
     $f = leer_campos_producto($_POST);
     $errores = validar_producto($f);
+    // Código (SKU): sólo al editar. Si cambia, se revisa que tenga el formato y que nadie más lo use.
+    $f['codigo'] = $p ? strtoupper(trim((string) ($_POST['codigo'] ?? $p['codigo']))) : '';
+    $cambiaCodigo = $p && $f['codigo'] !== '' && $f['codigo'] !== $p['codigo'];
+    if ($cambiaCodigo) {
+        if (!codigo_valido($f['codigo'])) {
+            $errores[] = 'El código debe tener letras, un guion y número, por ejemplo BOL-0012.';
+        } else {
+            $st = db()->prepare('SELECT nombre FROM productos WHERE codigo = :c AND id <> :id');
+            $st->execute([':c' => $f['codigo'], ':id' => $p['id']]);
+            if (($otro = $st->fetchColumn()) !== false) {
+                $errores[] = "El código {$f['codigo']} ya lo tiene otro producto ({$otro}). Elige otro.";
+            }
+        }
+    }
     $archivo = $_FILES['foto'] ?? null;
     [$hayFoto, $erroresFoto] = validar_archivo_foto($archivo, !$p);
     $errores = array_merge($errores, $erroresFoto);
@@ -80,6 +95,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare($sql)->execute($datos);
                 if ($nuevaFoto) {
                     borrar_foto($p['foto']);
+                }
+                if ($cambiaCodigo) {
+                    cambiar_codigo((int) $p['id'], $f['codigo']);
+                    aviso("Listo: {$p['codigo']} ahora es {$f['codigo']}. Sus ventas y pagos registrados pasaron al código nuevo.");
+                    redirigir($volver);
                 }
                 aviso("{$p['codigo']} actualizada.");
                 redirigir($volver);
@@ -134,6 +154,13 @@ require APP_DIR . '/vistas/admin-encabezado.php';
       <label><input type="radio" name="categoria" value="<?= e($clave) ?>" required<?= $f['categoria'] === $clave ? ' checked' : '' ?>><span><b><?= e($t['icono']) ?></b><?= e($t['nombre']) ?></span></label>
     <?php endforeach; ?>
   </fieldset>
+
+  <?php if ($p): ?>
+    <label>Código (SKU)
+      <input name="codigo" value="<?= e($f['codigo']) ?>" maxlength="10" pattern="[A-Za-z]{1,3}-[0-9]{1,6}" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+      <small class="hint">Cámbialo sólo si quedó mal. Las ventas, pagos e inventario de este producto pasan al código nuevo, y los enlaces con el código viejo siguen llevando aquí. En el catálogo de Facebook aparecerá como producto nuevo y Meta lo vuelve a revisar.</small>
+    </label>
+  <?php endif; ?>
 
   <label>Nombre del producto
     <input name="nombre" value="<?= e($f['nombre']) ?>" maxlength="120" required placeholder="Ej. Bolso tejido con flores">

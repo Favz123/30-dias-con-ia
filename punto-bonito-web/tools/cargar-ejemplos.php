@@ -14,6 +14,8 @@ $productos = [
     ['Bolso cruzado lila', 'Lila', 'BOL', 380, 'Pieza única', 'Foto de prueba.', 'top-nike-lila-m.webp'],
     ['Bolso de playa coral', 'Naranja', 'BOL', 290, '', 'Foto de prueba.', 'short-nike-negro-coral-g.webp'],
     ['Bolso tejido multicolor', 'Multicolor', 'BOL', null, 'Hecho a mano', 'Foto de prueba. Sin precio: el botón pide el precio por WhatsApp.', 'short-nike-negro-rosa-g.webp'],
+    ['Bolso artesanal de palma', 'Natural', 'ART', 450, 'Hecho a mano', 'Foto de prueba.', 'short-nike-negro-coral-g.webp'],
+    ['Bolso cristal pop rosa', 'Rosa', 'CRI', 320, '', 'Foto de prueba.', 'top-nike-pro-rosa-ch.webp'],
     ['Monedero rosa con cierre', 'Rosa', 'MON', 120, 'Con cierre', 'Foto de prueba.', 'short-nike-negro-rosa-g.webp'],
     ['Monedero negro clásico', 'Negro', 'MON', 110, '', 'Foto de prueba.', 'short-adidas-negro-ch.webp'],
     ['Cosmetiquera lila', 'Lila', 'COS', 160, '', 'Foto de prueba.', 'top-nike-lila-m.webp'],

@@ -223,3 +223,12 @@ input.qty{max-width:9em}
 .efectos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0 14px}
 .efectos label{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid #e4d6ee;border-radius:12px;cursor:pointer;font-weight:600}
 .efectos label:has(input:checked){border-color:#6b2fa0;background:#f3e6fb}
+
+/* Colecciones */
+.col-icono{display:grid;place-items:center;width:72px;height:72px;border-radius:10px;background:var(--lila-100);font-size:2rem;flex:none}
+.colecciones-pick{grid-template-columns:repeat(3,1fr)}
+.colecciones-pick span{min-height:58px;font-size:.78rem}
+.check{display:flex!important;align-items:center;gap:8px;font-weight:700}
+.check input{width:auto!important;min-height:0!important}
+.col-quitar{padding:0 10px 8px;text-align:right}
+.panel-sub{display:grid;gap:8px}

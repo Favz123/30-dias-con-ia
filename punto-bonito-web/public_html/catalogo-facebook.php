@@ -14,6 +14,8 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 /** Categoría de Google (Facebook la acepta) para las que hay una equivalencia clara. */
 const CATEGORIA_GOOGLE = [
     'BOL' => 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
+    'ART' => 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
+    'CRI' => 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
     'MON' => 'Apparel & Accessories > Handbags, Wallets & Cases > Wallets & Money Clips',
     'CAR' => 'Apparel & Accessories > Handbags, Wallets & Cases > Wallets & Money Clips',
     'COS' => 'Luggage & Bags > Cosmetic & Toiletry Bags',

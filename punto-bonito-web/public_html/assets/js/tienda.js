@@ -1,11 +1,14 @@
 /* Tienda: menú Accesorios, carrusel de anuncios, compartir y "¿Cuántas piezas?". */
 {
-const acc=document.getElementById('acc'),btn=acc.querySelector('button');
-const setAcc=v=>{acc.classList.toggle('abierto',v);btn.setAttribute('aria-expanded',v)};
-btn.addEventListener('click',e=>{e.stopPropagation();setAcc(!acc.classList.contains('abierto'))});
-if(matchMedia('(hover:hover)').matches){acc.addEventListener('mouseenter',()=>setAcc(true));acc.addEventListener('mouseleave',()=>setAcc(false))}
-document.addEventListener('click',e=>{if(!acc.contains(e.target))setAcc(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')setAcc(false)});
+// Menús desplegables (Bolsos bonitos, Tocador bonito, Café bonito…): se abre uno a la vez.
+const desps=[...document.querySelectorAll('.menu .desp')];
+const setDesp=(d,v)=>{d.classList.toggle('abierto',v);d.querySelector('button').setAttribute('aria-expanded',v)};
+desps.forEach(d=>{
+ d.querySelector('button').addEventListener('click',e=>{e.stopPropagation();const v=!d.classList.contains('abierto');desps.forEach(o=>setDesp(o,false));setDesp(d,v)});
+ if(matchMedia('(hover:hover)').matches){d.addEventListener('mouseenter',()=>setDesp(d,true));d.addEventListener('mouseleave',()=>setDesp(d,false))}
+});
+document.addEventListener('click',e=>{desps.forEach(d=>{if(!d.contains(e.target))setDesp(d,false)})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')desps.forEach(d=>setDesp(d,false))});
 
 const pista=document.getElementById('pista');
 if(pista){

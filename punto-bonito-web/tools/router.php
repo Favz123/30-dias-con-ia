@@ -14,6 +14,11 @@ if (preg_match('#^/seccion/([a-z-]+)/?$#', $ruta, $m)) {
     require $raiz . '/index.php';
     return true;
 }
+if (preg_match('#^/coleccion/([a-z0-9-]+)/?$#', $ruta, $m)) {
+    $_GET['coleccion'] = $m[1];
+    require $raiz . '/index.php';
+    return true;
+}
 if (preg_match('#^/producto/([A-Za-z]{1,3}-[0-9]+)/?$#', $ruta, $m)) {
     $_GET['c'] = $m[1];
     require $raiz . '/producto.php';

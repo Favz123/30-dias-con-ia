@@ -6,7 +6,8 @@ require is_file(__DIR__ . '/../app/bootstrap.php') ? __DIR__ . '/../app/bootstra
 /*
  * Tres modos:
  *  - Portada: imagen fija de bienvenida, carrusel de anuncios y tarjetas de secciones.
- *  - Sección: /categoria/bolsos (una categoría) o /seccion/accesorios (varias juntas).
+ *  - Sección: /categoria/bolsos (una categoría) o /seccion/cafe-bonito (un conjunto bonito: varias juntas).
+ *  - Colección: /coleccion/para-maestras (las que Esti crea en el panel; un producto puede estar en varias).
  *  - Búsqueda: /?q=taza, con "Quizás buscabas…" si la palabra viene mal escrita.
  */
 $q      = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 60));
@@ -16,16 +17,24 @@ $porPagina = (int) cfg('por_pagina', 24);
 /** Categorías que se quitaron de la tienda y a dónde se manda a quien llegue a su dirección vieja (Google, enlaces guardados). */
 const CATEGORIAS_QUITADAS = [
     'mandiles'  => '/categoria/perfumes',   // Mandiles se cambió por Perfumes
-    'vasos'     => '/seccion/tazas-y-termos',
-    'espejos'   => '/seccion/accesorios',
-    'lapiceras' => '/seccion/accesorios',
+    'vasos'     => '/seccion/cafe-bonito',
+    'espejos'   => '/seccion/tocador-bonito',
+    'lapiceras' => '/seccion/letras-bonitas',
 ];
 
 // ¿Qué sección se pidió?
 $seccionActual = '';
 $noExiste = false;
-if (isset($_GET['seccion'])) {
+$coleccion = null;
+if (isset($_GET['coleccion'])) {
+    $coleccion = coleccion_por_slug((string) $_GET['coleccion']);
+    $noExiste = $coleccion === null;   // una colección que se eliminó ya no existe
+} elseif (isset($_GET['seccion'])) {
     $s = (string) $_GET['seccion'];
+    if (isset(SECCIONES_VIEJAS[$s])) {
+        header('Location: ' . seccion_url(SECCIONES_VIEJAS[$s]), true, 301);   // Accesorios y Tazas y termos ahora son conjuntos bonitos
+        exit;
+    }
     if (isset(SECCIONES[$s]) && seccion_url($s) === '/seccion/' . $s) {
         $seccionActual = $s;
     } elseif (isset(SECCIONES[$s])) {
@@ -56,7 +65,7 @@ $sec = $seccionActual !== '' ? SECCIONES[$seccionActual] : null;
 $padre = isset($sec['dentro']) ? $sec['dentro'] : null;   // Separadores vive dentro de Libros
 $hijas = array_keys(array_filter(SECCIONES, fn ($d) => ($d['dentro'] ?? null) === $seccionActual && $seccionActual !== ''));
 $cats = isset($categoriaSola) ? [$categoriaSola] : ($sec['cats'] ?? []);
-$listado = $sec !== null || $q !== '' || $noExiste;
+$listado = $sec !== null || $coleccion !== null || $q !== '' || $noExiste;
 $productos = [];
 $total = 0;
 $sugerida = null;
@@ -82,18 +91,13 @@ if ($q !== '') {
     $base = '/?' . http_build_query(['q' => $sugerida ?? $q, 'q2' => 1]) . '&';
 } elseif ($sec) {
     $tituloLista = $sec['nombre'];
-    if (count($cats) === 1) {
-        [$productos, $total] = buscar_productos($cats[0], '', '', $pagina, $porPagina);
-    } else {
-        // Varias categorías juntas (Accesorios, Tazas y termos): sin paginar, hasta 60 de cada una.
-        foreach ($cats as $c) {
-            [$lista, $n] = buscar_productos($c, '', '', 1, 60);
-            $productos = array_merge($productos, $lista);
-            $total += min($n, 60);
-        }
-        $pagina = 1;
-    }
+    // Una o varias categorías juntas (Bolsos con sus subcategorías, Accesorios…), con páginas.
+    [$productos, $total] = buscar_productos($cats, '', '', $pagina, $porPagina);
     $base = seccion_url($seccionActual) . '?';
+} elseif ($coleccion) {
+    $tituloLista = $coleccion['nombre'];
+    [$productos, $total] = productos_de_coleccion((int) $coleccion['id'], $pagina, $porPagina);
+    $base = coleccion_url($coleccion) . '?';
 } elseif ($noExiste) {
     $tituloLista = 'No encontramos esta sección';
     $base = '/?';
@@ -107,15 +111,33 @@ if ($sec) {
         : $sec['nombre'] . ' de Punto Bonito' . en_ciudad() . ': ' . implode(', ', array_map(fn ($c) => mb_strtolower(CATEGORIAS[$c]['nombre']), $cats)) . '. Aparta o compra por WhatsApp.');
     $titulo = $sec['nombre'] . en_ciudad() . ' · pide por WhatsApp | Punto Bonito';
     $canonical = seccion_url($seccionActual) . ($pagina > 1 ? '?pagina=' . $pagina : '');
+} elseif ($coleccion) {
+    $descripcion = $coleccion['descripcion'] !== '' ? $coleccion['descripcion']
+        : $coleccion['nombre'] . ': tazas, bolsos, termos y más detalles bonitos de Punto Bonito' . en_ciudad() . '. Aparta o compra por WhatsApp.';
+    $titulo = $coleccion['nombre'] . en_ciudad() . ' · pide por WhatsApp | Punto Bonito';
+    $canonical = coleccion_url($coleccion) . ($pagina > 1 ? '?pagina=' . $pagina : '');
+    if (($fotoCol = coleccion_foto($coleccion, false)) !== null) {
+        $og_imagen = url($fotoCol);
+    }
 } else {
     $titulo = $listado ? $tituloLista . ' | Punto Bonito' : 'Punto Bonito | Bolsos, libros, tazas, termos y accesorios' . en_ciudad();
     $descripcion = 'Tienda de bolsos, libros, separadores, tazas, termos, plumas, perfumes, kits festivos, llaveros, monederos, carteras y cosmetiqueras' . en_ciudad() . '. Mira las fotos y aparta o compra por WhatsApp.';
     $canonical = '/';
 }
 // Las búsquedas no se indexan; una sección todavía vacía tampoco (Google la tomaría como página sin contenido).
-$noindex = $q !== '' || $noExiste || ($sec && $total === 0);
+$noindex = $q !== '' || $noExiste || (($sec || $coleccion) && $total === 0);
 if ($listado) {
     $jsonld = [jsonld_tienda()];
+    if ($coleccion) {
+        $jsonld[] = [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Inicio', 'item' => url('/')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $coleccion['nombre'], 'item' => url(coleccion_url($coleccion))],
+            ],
+        ];
+    }
     if ($sec) {
         $jsonld[] = [
             '@context' => 'https://schema.org',
@@ -128,7 +150,7 @@ if ($listado) {
         ];
     }
     if ($productos) {
-        $jsonld[] = jsonld_lista($productos, $sec['nombre'] ?? 'Resultados de búsqueda');
+        $jsonld[] = jsonld_lista($productos, $sec['nombre'] ?? $coleccion['nombre'] ?? 'Resultados de búsqueda');
     }
 } else {
     $jsonld = [jsonld_sitio(), jsonld_tienda()];
@@ -136,14 +158,13 @@ if ($listado) {
 
 $wa = fn (string $m) => e(whatsapp_link($m));
 $ext = 'target="_blank" rel="noopener"';
-$tarjetas = [
+$tarjetas = [   // las mismas secciones que la barra del menú
     ['kits-festivos', 'Kits Festivos', 'boni-kits.webp', 'Ver kits'],
-    ['bolsos', 'Bolsos', 'boni-bolsos.webp', 'Ver colección'],
-    ['accesorios', 'Accesorios', 'boni-accesorios.webp', 'Ver colección'],
-    ['libros', 'Libros', 'boni-libros.webp', 'Ver selección'],
-    ['tazas-y-termos', 'Tazas y termos', 'boni-tazas.webp', 'Ver colección'],
-    ['plumas', 'Plumas', 'boni-plumas.webp', 'Ver colección'],
-    ['perfumes', 'Perfumes', 'boni-perfumes.webp', 'Ver colección'],
+    ['bolsos-bonitos', 'Bolsos bonitos', 'boni-bolsos.webp', 'Ver bolsos'],
+    ['tocador-bonito', 'Tocador bonito', 'boni-perfumes.webp', 'Ver tocador'],
+    ['cafe-bonito', 'Café bonito', 'boni-tazas.webp', 'Ver tazas y termos'],
+    ['letras-bonitas', 'Letras bonitas', 'boni-libros.webp', 'Ver plumas y libros'],
+    ['detalles-bonitos', 'Detalles bonitos', 'boni-accesorios.webp', 'Ver detalles'],
 ];
 
 require APP_DIR . '/vistas/tienda-encabezado.php';
@@ -162,9 +183,9 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
   <div class="pista" id="pista" tabindex="0">
    <div class="slide s6"><img src="/assets/img/portada/kits-360.webp" srcset="/assets/img/portada/kits-360.webp 360w, /assets/img/portada/kits-640.webp 640w" sizes="(max-width:600px) 46vw, 270px" width="360" height="344" alt="Boni con gorro de Santa cargando regalos navideños"><div><h2>¡Ya contamos con kits navideños!</h2><p>Regalos bonitos, listos para entregar esta Navidad.</p><a class="btn" href="<?= e(seccion_url('kits-festivos')) ?>">Ver kits festivos</a></div></div>
    <div class="slide s5"><img src="/assets/img/portada/envios-360.webp" srcset="/assets/img/portada/envios-360.webp 360w, /assets/img/portada/envios-640.webp 640w" sizes="(max-width:600px) 52vw, 260px" width="360" height="383" alt="Boni en su motoneta entregando un regalo por las calles de Campeche. Ya contamos con envíos a domicilio en Campeche por medio de Mandaditos"><div><h2>¡Envíos a domicilio!</h2><p>Ya te llevamos tu pedido en Campeche por medio de Mandaditos.</p><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 🛵 Quiero un envío a domicilio con Mandaditos.') ?>" <?= $ext ?>>Pedir envío</a></div></div>
-   <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos')) ?>">Ver bolsos</a></div>
+   <div class="slide s1"><div><h2>¡Llegaron bolsos nuevos!</h2><p>Colores de temporada para estrenar este mes.</p></div><a class="btn" href="<?= e(seccion_url('bolsos-bonitos')) ?>">Ver bolsos</a></div>
    <div class="slide s2"><div><h2>Aparta tu favorito</h2><p>Escríbenos y te lo guardamos mientras lo liquidas.</p></div><a class="btn" href="<?= $wa('¡Hola, Punto Bonito! 💖 Quiero apartar un producto.') ?>" <?= $ext ?>>Quiero apartar</a></div>
-   <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('tazas-y-termos')) ?>">Ver ideas</a></div>
+   <div class="slide s3"><div><h2>Regalos para Navidad</h2><p>Tazas, termos y llaveros listos para regalar.</p></div><a class="btn" href="<?= e(seccion_url('cafe-bonito')) ?>">Ver ideas</a></div>
    <div class="slide s4"><div><h2>Novedades cada semana</h2><p>Síguenos para enterarte primero de lo que llega.</p></div><a class="btn" href="/enlaces">Ver redes</a></div>
   </div>
   <button class="nav-c prev" id="prev" aria-label="Anuncio anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -187,10 +208,21 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
    <?php endforeach; ?>
   </div>
  </section>
+ <?php $colPortada = array_filter(colecciones(true), fn ($c) => $c['n'] > 0); if ($colPortada): ?>
+ <section class="secc colecciones">
+  <h2>Colecciones especiales</h2>
+  <div class="tarjetas">
+   <?php $i = 0; foreach ($colPortada as $col): $foto = coleccion_foto($col); ?>
+   <a class="tj tc<?= $i++ % 6 ?>" href="<?= e(coleccion_url($col)) ?>"><?php if ($foto): ?><img src="<?= e($foto) ?>" alt="" loading="lazy"><?php else: ?><i class="tj-icono" aria-hidden="true"><?= e($col['icono'] !== '' ? $col['icono'] : '✨') ?></i><?php endif; ?><div><b><?= e($col['nombre']) ?></b><span>Ver colección</span></div></a>
+   <?php endforeach; ?>
+  </div>
+ </section>
+ <?php endif; ?>
 <?php else: ?>
  <section class="lista">
   <p class="migas"><a href="/">Inicio</a> › <?php if ($padre): ?><a href="<?= e(seccion_url($padre)) ?>"><?= e(SECCIONES[$padre]['nombre']) ?></a> › <?php endif; ?><?= e($tituloLista) ?></p>
   <h1><?= e($tituloLista) ?></h1>
+  <?php if ($coleccion && $coleccion['descripcion'] !== ''): ?><p class="col-desc"><?= e($coleccion['descripcion']) ?></p><?php endif; ?>
   <?php if ($hijas && $q === ''): ?>
   <p class="ver-solo">Ver solo: <?php foreach ($hijas as $h): ?><a class="chip" href="<?= e(seccion_url($h)) ?>"><?= e(CATEGORIAS[SECCIONES[$h]['cats'][0]]['icono'] . ' ' . SECCIONES[$h]['nombre']) ?></a> <?php endforeach; ?></p>
   <?php endif; ?>

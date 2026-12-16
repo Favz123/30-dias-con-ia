@@ -134,6 +134,9 @@ require APP_DIR . '/vistas/tienda-encabezado.php';
           <p class="stock agotado">Agotado</p>
         <?php endif; ?>
         <?php if ($p['descripcion'] !== ''): ?><p class="desc"><?= nl2br(e($p['descripcion'])) ?></p><?php endif; ?>
+        <?php if ($colsP = colecciones_del_producto((int) $p['id'])): ?>
+          <p class="ver-solo">También en: <?php foreach ($colsP as $col): ?><a class="chip" href="<?= e(coleccion_url($col)) ?>"><?= e(($col['icono'] !== '' ? $col['icono'] . ' ' : '') . $col['nombre']) ?></a> <?php endforeach; ?></p>
+        <?php endif; ?>
 
         <?php if ($p['estado'] === 'disponible'): ?>
           <?php if ($maxPiezas > 1): ?>

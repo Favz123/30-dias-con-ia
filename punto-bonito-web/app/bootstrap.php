@@ -62,6 +62,14 @@ mb_internal_encoding('UTF-8');
 const CATEGORIAS = [
     'BOL' => ['slug' => 'bolsos',        'nombre' => 'Bolsos',        'singular' => 'Bolso',        'icono' => '👜', 'color' => 'magenta',
               'descripcion' => 'Bolsos de mano, tote, cruzados y de playa en colores alegres. Elige el tuyo y apártalo o cómpralo por WhatsApp.'],
+    // Bolsos cristal pop y artesanales: salen dentro de Bolsos bonitos (ver SECCIONES).
+    // 'palabras': otras palabras con las que la carga masiva reconoce la categoría en el nombre del archivo.
+    'ART' => ['slug' => 'bolsos-artesanales', 'nombre' => 'Bolsos artesanales', 'singular' => 'Bolso artesanal', 'icono' => '🧺', 'color' => 'naranja',
+              'palabras' => ['artesanal', 'artesanales'],
+              'descripcion' => 'Bolsos artesanales hechos a mano, únicos y llenos de color. Elige el tuyo y apártalo o cómpralo por WhatsApp.'],
+    'CRI' => ['slug' => 'bolsos-cristal-pop', 'nombre' => 'Bolsos cristal pop', 'singular' => 'Bolso cristal pop', 'icono' => '✨', 'color' => 'azul',
+              'palabras' => ['cristal', 'cristalpop'],
+              'descripcion' => 'Bolsos cristal pop transparentes y divertidos, en colores brillantes para lucir a la moda. Apártalo o cómpralo por WhatsApp.'],
     'MON' => ['slug' => 'monederos',     'nombre' => 'Monederos',     'singular' => 'Monedero',     'icono' => '👛', 'color' => 'azul',
               'descripcion' => 'Monederos y carteras pequeñas con cierre, prácticos y bonitos para llevar tus monedas, tarjetas y llaves.'],
     'COS' => ['slug' => 'cosmetiqueras', 'nombre' => 'Cosmetiqueras', 'singular' => 'Cosmetiquera', 'icono' => '💄', 'color' => 'naranja',
@@ -386,6 +394,42 @@ function agregar_columnas(PDO $pdo, string $driver): void
         $pdo->exec($driver === 'sqlite'
             ? 'ALTER TABLE productos ADD COLUMN costo REAL NULL'
             : 'ALTER TABLE productos ADD COLUMN costo DECIMAL(10,2) NULL AFTER precio');
+    }
+    // Colecciones (Maestras, Enfermeras…): se crean en el panel. Un producto puede estar en varias
+    // y sigue en su categoría de siempre.
+    if ($driver === 'sqlite') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS colecciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            nombre TEXT NOT NULL,
+            descripcion TEXT NOT NULL DEFAULT '',
+            icono TEXT NOT NULL DEFAULT '',
+            foto TEXT NOT NULL DEFAULT '',
+            orden INTEGER NOT NULL DEFAULT 0,
+            creado_en TEXT NOT NULL
+        )");
+        $pdo->exec('CREATE TABLE IF NOT EXISTS producto_coleccion (
+            producto_id INTEGER NOT NULL,
+            coleccion_id INTEGER NOT NULL,
+            PRIMARY KEY (producto_id, coleccion_id)
+        )');
+    } else {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS colecciones (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            slug VARCHAR(60) NOT NULL UNIQUE,
+            nombre VARCHAR(60) NOT NULL,
+            descripcion VARCHAR(300) NOT NULL DEFAULT '',
+            icono VARCHAR(16) NOT NULL DEFAULT '',
+            foto VARCHAR(120) NOT NULL DEFAULT '',
+            orden INT NOT NULL DEFAULT 0,
+            creado_en DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec('CREATE TABLE IF NOT EXISTS producto_coleccion (
+            producto_id INT UNSIGNED NOT NULL,
+            coleccion_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (producto_id, coleccion_id),
+            KEY coleccion (coleccion_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
 }
 
@@ -1007,12 +1051,22 @@ const ORDENES = [
     'mayor' => 'Precio: mayor a menor',
 ];
 
-/** Búsqueda paginada. Devuelve [lista de productos, total]. */
-function buscar_productos(?string $categoria, string $q, string $color, int $pagina, int $porPagina, string $orden = 'nuevos'): array
+/** Búsqueda paginada. $categoria puede ser una clave ('BOL') o varias (['BOL', 'ART']). Devuelve [lista de productos, total]. */
+function buscar_productos(string|array|null $categoria, string $q, string $color, int $pagina, int $porPagina, string $orden = 'nuevos'): array
 {
     $where = [SQL_VISIBLE];
     $params = [':limite' => limite_vendidas()];
-    if ($categoria) {
+    if (is_array($categoria) && count($categoria) === 1) {
+        $categoria = $categoria[0];
+    }
+    if (is_array($categoria) && $categoria) {
+        $marcas = [];
+        foreach (array_values($categoria) as $i => $c) {
+            $marcas[] = ':cat' . $i;
+            $params[':cat' . $i] = $c;
+        }
+        $where[] = 'categoria IN (' . implode(', ', $marcas) . ')';
+    } elseif (is_string($categoria) && $categoria !== '') {
         $where[] = 'categoria = :categoria';
         $params[':categoria'] = $categoria;
     }
@@ -1926,30 +1980,129 @@ const ESTADOS_PAGO = [
     'rejected' => 'Rechazado', 'cancelled' => 'Cancelado', 'refunded' => 'Devuelto', 'charged_back' => 'Contracargo',
 ];
 
+/* ---------- Colecciones ----------
+ * Grupos que arma Esti desde el panel (/admin/colecciones.php), p. ej. "Para maestras".
+ * Un producto puede estar en varias colecciones y sigue saliendo en su categoría.
+ * Se ven en /coleccion/<slug> y como tarjetas en la portada (sólo las que tienen productos a la vista).
+ */
+
+/** Todas las colecciones, en el orden elegido. Con $conConteo agrega 'n' (productos a la vista). */
+function colecciones(bool $conConteo = false): array
+{
+    $lista = db()->query('SELECT * FROM colecciones ORDER BY orden, nombre')->fetchAll();
+    if ($conConteo && $lista) {
+        $st = db()->prepare('SELECT pc.coleccion_id, COUNT(*) AS n FROM producto_coleccion pc
+            JOIN productos ON productos.id = pc.producto_id WHERE ' . SQL_VISIBLE . ' GROUP BY pc.coleccion_id');
+        $st->execute([':limite' => limite_vendidas()]);
+        $n = array_column($st->fetchAll(), 'n', 'coleccion_id');
+        foreach ($lista as &$c) {
+            $c['n'] = (int) ($n[$c['id']] ?? 0);
+        }
+        unset($c);
+    }
+    return $lista;
+}
+
+function coleccion_por_slug(string $slug): ?array
+{
+    $st = db()->prepare('SELECT * FROM colecciones WHERE slug = :s');
+    $st->execute([':s' => $slug]);
+    return $st->fetch() ?: null;
+}
+
+function coleccion_url(array $c): string
+{
+    return '/coleccion/' . $c['slug'];
+}
+
+/** Foto de la tarjeta de la colección (o null si no tiene). */
+function coleccion_foto(array $c, bool $miniatura = true): ?string
+{
+    return $c['foto'] === '' ? null : foto_url(['foto' => $c['foto']], $miniatura);
+}
+
+/** Ids de las colecciones de un producto. */
+function colecciones_de_producto(int $productoId): array
+{
+    $st = db()->prepare('SELECT coleccion_id FROM producto_coleccion WHERE producto_id = :p');
+    $st->execute([':p' => $productoId]);
+    return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** Colecciones de un producto, completas (para la ficha: "También en…"). */
+function colecciones_del_producto(int $productoId): array
+{
+    $st = db()->prepare('SELECT c.* FROM colecciones c JOIN producto_coleccion pc ON pc.coleccion_id = c.id
+        WHERE pc.producto_id = :p ORDER BY c.orden, c.nombre');
+    $st->execute([':p' => $productoId]);
+    return $st->fetchAll();
+}
+
+/** Deja al producto exactamente en estas colecciones. */
+function guardar_colecciones_producto(int $productoId, array $ids): void
+{
+    $validos = array_column(colecciones(), 'id');
+    $ids = array_values(array_intersect(array_map('intval', $ids), array_map('intval', $validos)));
+    $pdo = db();
+    $pdo->prepare('DELETE FROM producto_coleccion WHERE producto_id = :p')->execute([':p' => $productoId]);
+    $ins = $pdo->prepare('INSERT INTO producto_coleccion (producto_id, coleccion_id) VALUES (:p, :c)');
+    foreach (array_unique($ids) as $c) {
+        $ins->execute([':p' => $productoId, ':c' => $c]);
+    }
+}
+
+/** Productos a la vista de una colección, paginados. Devuelve [lista, total]. */
+function productos_de_coleccion(int $coleccionId, int $pagina, int $porPagina): array
+{
+    $condicion = SQL_VISIBLE . ' AND id IN (SELECT producto_id FROM producto_coleccion WHERE coleccion_id = :col)';
+    $params = [':limite' => limite_vendidas(), ':col' => $coleccionId];
+    $st = db()->prepare("SELECT COUNT(*) FROM productos WHERE $condicion");
+    $st->execute($params);
+    $total = (int) $st->fetchColumn();
+    $offset = max(0, ($pagina - 1) * $porPagina);
+    $st = db()->prepare("SELECT * FROM productos WHERE $condicion ORDER BY " . SQL_ORDEN_PUBLICO . " LIMIT $porPagina OFFSET $offset");
+    $st->execute($params);
+    return [array_map('normaliza_producto', $st->fetchAll()), $total];
+}
+
 /* ---------- Secciones del menú de la tienda ----------
- * Cada sección muestra una o varias categorías. Las de una sola categoría usan /categoria/<slug>;
- * las que juntan varias (Accesorios, Tazas y termos) usan /seccion/<slug>, salvo que exista una
- * categoría con el mismo slug: Libros (libros + separadores) sigue en /categoria/libros para no perder Google.
- * 'dentro' => 'libros': la sección vive dentro de otra (sale en sus migas y no en el menú).
- * 'menu' => true: aparece dentro del desplegable de Accesorios.
+ * El menú tiene "conjuntos bonitos" que se abren como desplegable ('desplegable' => true) y juntan varias
+ * categorías en /seccion/<slug>. Cada categoría tiene su propia sección dentro ('dentro' => conjunto),
+ * en /categoria/<slug> (sale en el desplegable, en los chips "Ver solo" y en las migas del producto).
+ * Kits Festivos va sola en el menú (sin desplegable).
  */
 const SECCIONES = [
-    'bolsos'         => ['nombre' => 'Bolsos',         'cats' => ['BOL']],
-    'libros'         => ['nombre' => 'Libros',         'cats' => ['LIB', 'SEP'],
-                         'descripcion' => 'Libros y separadores de libros bonitos para consentirte o regalar a quien ama leer. Aparta o compra por WhatsApp en Punto Bonito.'],
-    'separadores'    => ['nombre' => 'Separadores',    'cats' => ['SEP'], 'dentro' => 'libros'],
-    'tazas'          => ['nombre' => 'Tazas',          'cats' => ['TAZ']],
-    'termos'         => ['nombre' => 'Termos',         'cats' => ['TER']],
-    'plumas'         => ['nombre' => 'Plumas',         'cats' => ['PLU']],
-    'perfumes'       => ['nombre' => 'Perfumes',       'cats' => ['PER']],
-    'kits-festivos'  => ['nombre' => 'Kits Festivos',  'cats' => ['KIT']],
-    'tazas-y-termos' => ['nombre' => 'Tazas y termos', 'cats' => ['TAZ', 'TER']],
-    'accesorios'     => ['nombre' => 'Accesorios',     'cats' => ['LLA', 'MON', 'CAR', 'COS', 'ARE']],
-    'llaveros'       => ['nombre' => 'Llaveros',       'cats' => ['LLA'], 'menu' => true],
-    'monederos'      => ['nombre' => 'Monederos',      'cats' => ['MON'], 'menu' => true],
-    'carteras'       => ['nombre' => 'Carteras',       'cats' => ['CAR'], 'menu' => true],
-    'cosmetiqueras'  => ['nombre' => 'Cosmetiqueras',  'cats' => ['COS'], 'menu' => true],
-    'aretes'         => ['nombre' => 'Aretes',         'cats' => ['ARE'], 'menu' => true],
+    'bolsos-bonitos'   => ['nombre' => 'Bolsos bonitos',   'cats' => ['BOL', 'CRI', 'ART'], 'desplegable' => true,
+                           'descripcion' => 'Bolsos de mano, tote y cruzados, bolsos cristal pop y bolsos artesanales en colores alegres. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'bolsos'           => ['nombre' => 'Bolsos',           'cats' => ['BOL'], 'dentro' => 'bolsos-bonitos'],
+    'bolsos-cristal-pop' => ['nombre' => 'Bolsos cristal pop', 'cats' => ['CRI'], 'dentro' => 'bolsos-bonitos'],
+    'bolsos-artesanales' => ['nombre' => 'Bolsos artesanales', 'cats' => ['ART'], 'dentro' => 'bolsos-bonitos'],
+    'tocador-bonito'   => ['nombre' => 'Tocador bonito',   'cats' => ['COS', 'PER', 'ARE'], 'desplegable' => true,
+                           'descripcion' => 'Cosmetiqueras, perfumes y aretes para tu tocador: detalles bonitos para arreglarte o regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'cosmetiqueras'    => ['nombre' => 'Cosmetiqueras',    'cats' => ['COS'], 'dentro' => 'tocador-bonito'],
+    'perfumes'         => ['nombre' => 'Perfumes',         'cats' => ['PER'], 'dentro' => 'tocador-bonito'],
+    'aretes'           => ['nombre' => 'Aretes',           'cats' => ['ARE'], 'dentro' => 'tocador-bonito'],
+    'cafe-bonito'      => ['nombre' => 'Café bonito',      'cats' => ['TAZ', 'TER'], 'desplegable' => true,
+                           'descripcion' => 'Tazas y termos bonitos para tu café, té o agua de todos los días, y para regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'tazas'            => ['nombre' => 'Tazas',            'cats' => ['TAZ'], 'dentro' => 'cafe-bonito'],
+    'termos'           => ['nombre' => 'Termos',           'cats' => ['TER'], 'dentro' => 'cafe-bonito'],
+    'letras-bonitas'   => ['nombre' => 'Letras bonitas',   'cats' => ['PLU', 'SEP', 'LIB'], 'desplegable' => true,
+                           'descripcion' => 'Plumas, separadores y libros bonitos para escribir, leer y regalar a quien ama las letras. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'plumas'           => ['nombre' => 'Plumas',           'cats' => ['PLU'], 'dentro' => 'letras-bonitas'],
+    'separadores'      => ['nombre' => 'Separadores',      'cats' => ['SEP'], 'dentro' => 'letras-bonitas'],
+    'libros'           => ['nombre' => 'Libros',           'cats' => ['LIB'], 'dentro' => 'letras-bonitas'],
+    'detalles-bonitos' => ['nombre' => 'Detalles bonitos', 'cats' => ['MON', 'LLA', 'CAR'], 'desplegable' => true,
+                           'descripcion' => 'Monederos, llaveros y carteras bonitos y prácticos para llevar contigo o regalar. Aparta o compra por WhatsApp en Punto Bonito.'],
+    'monederos'        => ['nombre' => 'Monederos',        'cats' => ['MON'], 'dentro' => 'detalles-bonitos'],
+    'llaveros'         => ['nombre' => 'Llaveros',         'cats' => ['LLA'], 'dentro' => 'detalles-bonitos'],
+    'carteras'         => ['nombre' => 'Carteras',         'cats' => ['CAR'], 'dentro' => 'detalles-bonitos'],
+    'kits-festivos'    => ['nombre' => 'Kits Festivos',    'cats' => ['KIT']],
+];
+
+/** Secciones que ya no existen y a dónde se manda a quien llegue a su dirección vieja (Google, enlaces guardados). */
+const SECCIONES_VIEJAS = [
+    'accesorios'     => 'detalles-bonitos',
+    'tazas-y-termos' => 'cafe-bonito',
 ];
 
 function seccion_url(string $slug): string

@@ -75,7 +75,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 // Palabras con las que se reconoce cada categoría en el nombre del archivo: "BOL", "bolso", "bolsos"…
 $palabras = [];
 foreach (categorias_activas() as $clave => $t) {
-    $palabras[$clave] = array_values(array_unique([slug($t['slug']), slug($t['singular'])]));
+    $palabras[$clave] = array_values(array_unique([slug($t['slug']), slug($t['singular']), ...($t['palabras'] ?? [])]));
 }
 ?>
 <script>window.PB_COLORES = <?= json_encode(colores_sugeridos(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;

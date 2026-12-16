@@ -12,18 +12,16 @@ $avisoPrueba = mp_modo_prueba() && mp_ve_admin();   // antes de imprimir nada (a
 $verCarrito = carrito_visible();
 $avisoCarrito = $verCarrito && ajuste('carrito') !== 'publico';
 $q = $q ?? '';
-$v = '?v=15';
+$v = '?v=17';
 $ext = 'target="_blank" rel="noopener"';
-$iconosMenu = [
-    'bolsos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-    'libros'   => '<path d="M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z"/>',
-    'tazas'    => '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>',
-    'termos'   => '<rect x="8" y="6" width="8" height="15" rx="2"/><path d="M9 3h6v3H9z"/>',
-    'plumas'   => '<path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="m14 6 2-2 2 2-2 2"/>',
-    'perfumes' => '<path d="M10 3h4v3h-4z"/><path d="M9 6h6l1 3H8z"/><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M12 13v4"/>',
-    'kits-festivos' => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C10 4 6 4 7 7s5 1 5 1 4 2 5-1-3-3-5 1"/>',
+$iconosMenu = [   // secciones de la barra, en orden (las de 'desplegable' se abren con sus categorías)
+    'bolsos-bonitos'   => '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
+    'tocador-bonito'   => '<path d="M10 3h4v3h-4z"/><path d="M9 6h6l1 3H8z"/><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M12 13v4"/>',
+    'cafe-bonito'      => '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>',
+    'letras-bonitas'   => '<path d="M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z"/>',
+    'detalles-bonitos' => '<circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/>',
+    'kits-festivos'    => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C10 4 6 4 7 7s5 1 5 1 4 2 5-1-3-3-5 1"/>',
 ];
-$enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActual]['menu']);
 ?><!DOCTYPE html>
 <!--
   Punto Bonito · tienda en línea
@@ -107,16 +105,19 @@ $enAccesorios = $seccionActual === 'accesorios' || !empty(SECCIONES[$seccionActu
 
 <nav class="barra" aria-label="Secciones">
  <ul class="menu">
-  <?php foreach ($iconosMenu as $s => $ico): ?>
-  <li><a href="<?= e(seccion_url($s)) ?>"<?= $seccionActual === $s ? ' class="act" aria-current="page"' : (($seccionActual !== '' && (SECCIONES[$seccionActual]['dentro'] ?? '') === $s) ? ' class="act"' : '') ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $ico ?></svg><?= e(SECCIONES[$s]['nombre']) ?></a></li>
-  <?php endforeach; ?>
-  <li id="acc"><button type="button" aria-expanded="false" aria-controls="subAcc"<?= $enAccesorios ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M15 15l2-2M17 17l2-2"/></svg>Accesorios<svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-   <ul class="sub" id="subAcc">
-    <li><a href="<?= e(seccion_url('accesorios')) ?>">Ver todos</a></li>
-    <?php foreach (SECCIONES as $s => $d): if (empty($d['menu'])) continue; ?>
-    <li><a href="<?= e(seccion_url($s)) ?>"><?= e($d['nombre']) ?></a></li>
+  <?php foreach ($iconosMenu as $s => $ico):
+      $actual = $seccionActual === $s || ($seccionActual !== '' && (SECCIONES[$seccionActual]['dentro'] ?? '') === $s);
+      if (!empty(SECCIONES[$s]['desplegable'])):   // conjunto bonito: desplegable con sus categorías ?>
+  <li class="desp" id="desp-<?= e($s) ?>"><button type="button" aria-expanded="false" aria-controls="sub-<?= e($s) ?>"<?= $actual ? ' class="act"' : '' ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $ico ?></svg><?= e(SECCIONES[$s]['nombre']) ?><svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+   <ul class="sub" id="sub-<?= e($s) ?>">
+    <li><a href="<?= e(seccion_url($s)) ?>">Ver todo</a></li>
+    <?php foreach (SECCIONES as $h => $d): if (($d['dentro'] ?? '') !== $s) continue; ?>
+    <li><a href="<?= e(seccion_url($h)) ?>"<?= $seccionActual === $h ? ' aria-current="page"' : '' ?>><?= e($d['nombre']) ?></a></li>
     <?php endforeach; ?>
    </ul>
   </li>
+  <?php else: ?>
+  <li><a href="<?= e(seccion_url($s)) ?>"<?= $seccionActual === $s ? ' class="act" aria-current="page"' : ($actual ? ' class="act"' : '') ?>><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><?= $ico ?></svg><?= e(SECCIONES[$s]['nombre']) ?></a></li>
+  <?php endif; endforeach; ?>
  </ul>
 </nav>

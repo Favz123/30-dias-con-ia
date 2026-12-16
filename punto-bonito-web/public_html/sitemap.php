@@ -27,6 +27,11 @@ foreach (SECCIONES as $slug => $sec) {
     $enMapa[$dir] = true;
     echo '<url><loc>', e(url($dir)), '</loc><changefreq>daily</changefreq><priority>0.9</priority></url>', "\n";
 }
+foreach (colecciones(true) as $col) {   // colecciones con productos a la vista
+    if ($col['n'] > 0) {
+        echo '<url><loc>', e(url(coleccion_url($col))), '</loc><changefreq>daily</changefreq><priority>0.8</priority></url>', "\n";
+    }
+}
 foreach ($st as $fila) {
     echo '<url><loc>', e(url('/producto/' . $fila['codigo'])), '</loc><lastmod>', e(date('Y-m-d', strtotime($fila['actualizado_en']))), '</lastmod>';
     if ($fila['foto'] !== '') {

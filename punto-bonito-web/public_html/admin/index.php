@@ -75,6 +75,7 @@ require APP_DIR . '/vistas/admin-encabezado.php';
 <?php endif; ?>
 <div class="atajos">
   <a class="bulk-link" href="/admin/carga-masiva.php">📚 Subir varios a la vez</a>
+  <a class="bulk-link" href="/admin/colecciones.php">✨ Colecciones (Maestras, Enfermeras…)</a>
   <a class="bulk-link" href="/admin/inventario.php">📊 Inventario y ganancias</a>
   <a class="bulk-link" href="/admin/pagos.php">💳 Pagos en línea</a>
   <a class="bulk-link" href="/admin/facebook.php">🛍️ Catálogo de Facebook</a>
